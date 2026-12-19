@@ -128,6 +128,35 @@
     #routes-bar-row {
       touch-action: pan-x;
     }
+
+    /* Mobile layout (max-width 639px only): full-width touch map + 44px controls. Desktop is untouched. */
+    #map-zoom-controls {
+      display: none;
+    }
+    @media (max-width: 639px) {
+      #map-fit {
+        min-width: 0;
+      }
+      #utm-map {
+        touch-action: none;
+      }
+      #loc-search,
+      #dt-trigger {
+        height: 44px;
+        font-size: 14px;
+      }
+      #dt-popover {
+        left: 0;
+        right: 0;
+        width: auto;
+      }
+      .dt-wd-btn {
+        height: 44px;
+      }
+      #map-zoom-controls {
+        display: flex;
+      }
+    }
   </style>
 </head>
 <body class="theme-light bg-[var(--background)] text-[var(--foreground)] antialiased m-0 p-0">
@@ -187,7 +216,7 @@
       <div class="w-full md:w-3/4 mx-auto bg-[var(--card)] border border-[var(--border)] rounded-xl shadow-sm overflow-hidden">
         <div class="relative bg-[#f1f3f4]">
           <div id="map-scroll" class="overflow-x-auto">
-            <div class="min-w-[660px]">
+            <div id="map-fit" class="min-w-[660px]">
               <svg id="utm-map" viewBox="0 0 1800 1611" role="group" aria-label="UTM Shuttle Bus Route Map (Weekdays)" class="w-full h-auto block select-none" xmlns="http://www.w3.org/2000/svg">
 
               <!-- 1. Real GPS Google-Style Campus Basemap -->
@@ -344,6 +373,10 @@
 
               </svg>
             </div>
+          </div>
+          <div id="map-zoom-controls" class="absolute right-3 bottom-3 z-20 flex-col gap-2">
+            <button id="map-zoom-in" type="button" aria-label="Zoom in" class="w-11 h-11 rounded-lg bg-[var(--card)] border border-[var(--border)] shadow-md text-xl font-bold text-[var(--primary)] flex items-center justify-center">+</button>
+            <button id="map-zoom-out" type="button" aria-label="Zoom out" class="w-11 h-11 rounded-lg bg-[var(--card)] border border-[var(--border)] shadow-md text-xl font-bold text-[var(--primary)] flex items-center justify-center">−</button>
           </div>
         </div>
 
@@ -919,6 +952,8 @@
       // =========================================================================
       const utmMap = document.getElementById("utm-map");
       const mapScroll = document.getElementById("map-scroll");
+      const mapZoomInBtn = document.getElementById("map-zoom-in");
+      const mapZoomOutBtn = document.getElementById("map-zoom-out");
       const layerRoutePins = document.getElementById("layer-route-pins");
       const layerPing = document.getElementById("layer-ping");
       const staticNodeEls = document.querySelectorAll("#layer-nodes [data-loc-idx]");
@@ -1925,7 +1960,59 @@
         setTimeout(updateDrawerPeek, 60);
 
         // Map Pan/Zoom Gestures
+        // Touch pointers are tracked for pinch-zoom + double-tap (mobile); mouse path is unchanged.
+        const touchPointers = new Map();
+        let pinchState = null;
+        let lastTapInfo = { t: 0, x: 0, y: 0 };
+        const DOUBLE_TAP_MS = 320;
+        const DOUBLE_TAP_DIST = 32;
+        const DOUBLE_TAP_SCALE = 2;
+
+        function startPinch() {
+          const pts = Array.from(touchPointers.values());
+          if (pts.length < 2) return;
+          const rect = utmMap.getBoundingClientRect();
+          const pxW = rect && rect.width > 0 ? rect.width : MAP_VIEWBOX_W;
+          const pxH = rect && rect.height > 0 ? rect.height : MAP_VIEWBOX_H;
+          const midX = (pts[0].x + pts[1].x) / 2;
+          const midY = (pts[0].y + pts[1].y) / 2;
+          pinchState = {
+            startDist: Math.max(1, Math.hypot(pts[1].x - pts[0].x, pts[1].y - pts[0].y)),
+            startScale: mapView.scale,
+            anchorX: mapView.x + ((midX - rect.left) / pxW) * mapView.w,
+            anchorY: mapView.y + ((midY - rect.top) / pxH) * mapView.h
+          };
+          mapDrag = null;
+          utmMap.classList.remove("is-dragging");
+          lastTapInfo = { t: 0, x: 0, y: 0 };
+        }
+
+        function updatePinch() {
+          const pts = Array.from(touchPointers.values());
+          if (!pinchState || pts.length < 2) return;
+          const rect = utmMap.getBoundingClientRect();
+          const pxW = rect && rect.width > 0 ? rect.width : MAP_VIEWBOX_W;
+          const pxH = rect && rect.height > 0 ? rect.height : MAP_VIEWBOX_H;
+          const dist = Math.hypot(pts[1].x - pts[0].x, pts[1].y - pts[0].y);
+          const midX = (pts[0].x + pts[1].x) / 2;
+          const midY = (pts[0].y + pts[1].y) / 2;
+          const nextScale = Math.max(MAP_MIN_ZOOM, Math.min(MAP_MAX_ZOOM, pinchState.startScale * (dist / pinchState.startDist)));
+          mapView.scale = nextScale;
+          mapView.w = MAP_VIEWBOX_W / nextScale;
+          mapView.h = MAP_VIEWBOX_H / nextScale;
+          mapView.x = pinchState.anchorX - ((midX - rect.left) / pxW) * mapView.w;
+          mapView.y = pinchState.anchorY - ((midY - rect.top) / pxH) * mapView.h;
+          applyMapViewBox();
+        }
+
         utmMap.addEventListener("pointerdown", (e) => {
+          if (e.pointerType === "touch" && e.pointerId !== undefined) {
+            touchPointers.set(e.pointerId, { x: e.clientX || 0, y: e.clientY || 0 });
+            if (touchPointers.size >= 2) {
+              startPinch();
+              return;
+            }
+          }
           if (!isMapZoomed()) return;
           if (typeof e.button === "number" && e.button !== 0) return;
           mapDrag = {
@@ -1942,6 +2029,13 @@
         });
 
         utmMap.addEventListener("pointermove", (e) => {
+          if (e.pointerType === "touch" && e.pointerId !== undefined && touchPointers.has(e.pointerId)) {
+            touchPointers.set(e.pointerId, { x: e.clientX || 0, y: e.clientY || 0 });
+          }
+          if (pinchState) {
+            updatePinch();
+            return;
+          }
           if (!mapDrag) return;
           const dx = (e.clientX || 0) - mapDrag.clientX;
           const dy = (e.clientY || 0) - mapDrag.clientY;
@@ -1959,19 +2053,73 @@
         });
 
         function finishMapDrag(e) {
-          if (!mapDrag) return;
-          if (mapDrag.moved) {
+          const isTouch = Boolean(e && e.pointerType === "touch");
+          if (isTouch && e.pointerId !== undefined) touchPointers.delete(e.pointerId);
+          if (pinchState) {
+            if (touchPointers.size < 2) pinchState = null;
             suppressNextMapClick = true;
             setTimeout(() => { suppressNextMapClick = false; }, 0);
+            utmMap.classList.remove("is-dragging");
+            mapDrag = null;
+            if (typeof utmMap.releasePointerCapture === "function" && e && e.pointerId !== undefined) {
+              try { utmMap.releasePointerCapture(e.pointerId); } catch (_) {}
+            }
+            return;
           }
-          utmMap.classList.remove("is-dragging");
-          if (typeof utmMap.releasePointerCapture === "function" && e && e.pointerId !== undefined) {
-            try { utmMap.releasePointerCapture(e.pointerId); } catch (_) {}
+          if (mapDrag) {
+            const wasMoved = mapDrag.moved;
+            if (wasMoved) {
+              suppressNextMapClick = true;
+              setTimeout(() => { suppressNextMapClick = false; }, 0);
+            }
+            utmMap.classList.remove("is-dragging");
+            if (typeof utmMap.releasePointerCapture === "function" && e && e.pointerId !== undefined) {
+              try { utmMap.releasePointerCapture(e.pointerId); } catch (_) {}
+            }
+            mapDrag = null;
+            if (wasMoved) return;
           }
-          mapDrag = null;
+          // Double-tap (touch only): zoom in on the tapped point, or reset when already zoomed
+          if (isTouch && e.pointerId !== undefined && touchPointers.size === 0) {
+            const now = Date.now();
+            const cx = e.clientX || 0;
+            const cy = e.clientY || 0;
+            const isDouble = now - lastTapInfo.t <= DOUBLE_TAP_MS &&
+              Math.hypot(cx - lastTapInfo.x, cy - lastTapInfo.y) <= DOUBLE_TAP_DIST;
+            if (isDouble) {
+              lastTapInfo = { t: 0, x: 0, y: 0 };
+              const rect = utmMap.getBoundingClientRect();
+              if (isMapZoomed()) {
+                mapView.scale = 1;
+                mapView.x = 0;
+                mapView.y = 0;
+                applyMapViewBox();
+              } else {
+                let fx = MAP_VIEWBOX_W / 2;
+                let fy = MAP_VIEWBOX_H / 2;
+                if (rect && rect.width > 0 && rect.height > 0) {
+                  fx = ((cx - rect.left) / rect.width) * MAP_VIEWBOX_W;
+                  fy = ((cy - rect.top) / rect.height) * MAP_VIEWBOX_H;
+                }
+                zoomMapTo(DOUBLE_TAP_SCALE, fx, fy);
+              }
+              suppressNextMapClick = true;
+              setTimeout(() => { suppressNextMapClick = false; }, 0);
+            } else {
+              lastTapInfo = { t: now, x: cx, y: cy };
+            }
+          }
         }
         utmMap.addEventListener("pointerup", finishMapDrag);
         utmMap.addEventListener("pointercancel", finishMapDrag);
+
+        // Mobile +/- zoom buttons (hidden on desktop by CSS)
+        if (mapZoomInBtn) {
+          mapZoomInBtn.addEventListener("click", () => zoomMapTo(mapView.scale * 1.5));
+        }
+        if (mapZoomOutBtn) {
+          mapZoomOutBtn.addEventListener("click", () => zoomMapTo(mapView.scale / 1.5));
+        }
 
         utmMap.addEventListener("wheel", (e) => {
           if (!e.ctrlKey && !e.metaKey) return;
