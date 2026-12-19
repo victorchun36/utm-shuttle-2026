@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>UTM Shuttle Bus · 2026/2027</title>
   <script src="https://www.gstatic.com/antigravity/web/dev/tailwindcss.min.js"></script>
   <style>
@@ -162,6 +162,25 @@
       }
       #map-zoom-controls {
         display: flex;
+      }
+      /* round 2: draw-down safe-area, 40px route chips, 44px poster buttons */
+      #schedule-drawer {
+        padding-bottom: env(safe-area-inset-bottom);
+      }
+      #routes-bar-grip {
+        top: 5px;
+      }
+      #route-bar button {
+        height: 40px;
+        padding-left: 14px;
+        padding-right: 14px;
+        font-size: 13px;
+      }
+      #poster-modal-close,
+      #poster-prev,
+      #poster-next {
+        width: 44px;
+        height: 44px;
       }
     }
   </style>
@@ -1878,6 +1897,39 @@
         const model = buildScheduleModel(zoneBuses, termA, dirA, dirB);
 
         const statusHtml = `<span class="font-semibold">All Upcoming Departures</span>`;
+
+        // Mobile (<640px): one card per bus with the two directions stacked (no horizontal scroll table).
+        const mobileCards = typeof window.matchMedia === "function" && window.matchMedia("(max-width: 639px)").matches;
+        if (mobileCards) {
+          const cardsHtml = model.rows.map((row, bIdx) => {
+            const rowBorder = bIdx > 0 ? "border-t border-[var(--border)]" : "";
+            return `
+            <div class="${rowBorder} px-3 py-2.5">
+              <div class="flex items-center gap-2">
+                <span style="color:${zColor};" class="px-2 py-0.5 rounded bg-[var(--content)] font-mono text-sm font-bold leading-none">${row.bus}</span>
+                <span class="text-xs font-semibold text-[var(--muted-foreground)]">Bus</span>
+              </div>
+              <div class="mt-1.5 space-y-1.5">
+                <div>
+                  <div style="color:${zColor};" class="text-xs font-bold leading-tight">${dirA}</div>
+                  <div class="mt-1 flex flex-wrap gap-1.5">${renderTimeBadges(row.listA, model.minA, zColor)}</div>
+                </div>
+                <div>
+                  <div style="color:${zColor};" class="text-xs font-bold leading-tight">${dirB}</div>
+                  <div class="mt-1 flex flex-wrap gap-1.5">${renderTimeBadges(row.listB, model.minB, zColor)}</div>
+                </div>
+              </div>
+            </div>`;
+          }).join("");
+          tablesRoot.innerHTML = `
+          <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl shadow-sm overflow-hidden">
+            <div class="px-4 py-2.5 bg-[var(--table-header)] border-b border-[var(--border)] text-xs text-[var(--primary-foreground)] flex flex-wrap items-center gap-y-1">
+              ${statusHtml}
+            </div>
+            <div>${cardsHtml}</div>
+          </div>`;
+          return;
+        }
 
         const rowsHtml = model.rows.map((row, bIdx) => {
           const rowBorder = bIdx > 0 ? "border-t border-[var(--border)]" : "";
