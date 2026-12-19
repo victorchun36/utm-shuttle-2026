@@ -190,16 +190,20 @@
       -ms-overflow-style: none;
     }
 
-    /* Mobile layout (max-width 639px only): full-width touch map + 44px controls. Desktop is untouched. */
+    /* Compact smart-framed map viewport (both desktop & mobile) */
+    #map-fit {
+      height: clamp(240px, 38vh, 340px);
+    }
+    #utm-map {
+      touch-action: none;
+    }
     #map-zoom-controls {
-      display: none;
+      display: flex;
     }
     @media (max-width: 639px) {
       #map-fit {
         min-width: 0;
-      }
-      #utm-map {
-        touch-action: none;
+        height: clamp(195px, 31dvh, 250px);
       }
       /* mobile map is ~0.2x scale: thicken route strokes so they stay visible (6.3 -> ~1.3px otherwise) */
       .route-track path {
@@ -237,18 +241,15 @@
         height: 44px;
         font-size: 14px;
       }
-      #map-zoom-controls {
-        display: flex;
-      }
     }
   </style>
 </head>
 <body class="theme-light bg-[var(--background)] text-[var(--foreground)] antialiased m-0 p-0">
-  <div id="page-shell" class="max-w-6xl mx-auto px-3 sm:px-6 py-5 sm:py-6 space-y-5">
+  <div id="page-shell" class="max-w-6xl mx-auto px-3 sm:px-6 py-3 sm:py-4 space-y-2.5 sm:space-y-3">
 
     <!-- Minimalist Header -->
-    <header class="border-b border-[var(--border)] pb-3">
-      <h1 class="text-xl sm:text-2xl font-bold tracking-tight text-[var(--primary)]">UTM Shuttle Bus · 2026/2027</h1>
+    <header class="border-b border-[var(--border)] pb-2">
+      <h1 class="text-lg sm:text-2xl font-bold tracking-tight text-[var(--primary)]">UTM Shuttle Bus · 2026/2027</h1>
     </header>
 
     <!-- TOP: Location Search + My Location + Compact Optimal Route Strip + Map -->
@@ -281,13 +282,13 @@
 
       <div class="w-full md:w-3/4 mx-auto bg-[var(--card)] border border-[var(--border)] rounded-xl shadow-sm overflow-hidden">
         <div class="relative bg-[#f1f3f4]">
-          <div id="map-scroll" class="overflow-x-auto">
-            <div id="map-fit" class="min-w-[660px]">
-              <svg id="utm-map" viewBox="0 0 1800 1611" role="group" aria-label="UTM Shuttle Bus Route Map (Weekdays)" class="w-full h-auto block select-none" xmlns="http://www.w3.org/2000/svg">
+          <div id="map-scroll" class="overflow-hidden">
+            <div id="map-fit" class="w-full">
+              <svg id="utm-map" viewBox="0 0 1800 1611" preserveAspectRatio="xMidYMid meet" role="group" aria-label="UTM Shuttle Bus Route Map (Weekdays)" class="w-full h-full block select-none" xmlns="http://www.w3.org/2000/svg">
 
               <!-- 1. Real GPS Google-Style Campus Basemap -->
               <g id="layer-base">
-                <rect width="1800" height="1611" fill="#f1f3f4" />
+                <rect x="-1800" y="-1200" width="5400" height="4000" fill="#f1f3f4" />
                 <path d="M1336.5 859.5L1347 858L1345.5 850.5L1336.5 852ZM585 535.5L589.5 550.5L606 544.5L601.5 531ZM913.5 951L918 948L921 949.5L918 966L924 972L936 970.5L939 976.5L931.5 979.5L939 994.5L934.5 1008L894 967.5L880.5 960L885 957L895.5 961.5L901.5 946.5ZM568.5 754.5L547.5 766.5L567 799.5L588 787.5L577.5 771ZM901.5 933L901.5 942L942 943.5L942 937.5L936 933L922.5 933L904.5 930ZM1512 978L1515 1005L1519.5 1005L1522.5 1011L1519.5 1011L1519.5 1015.5L1509 1018.5L1509 1024.5L1504.5 1024.5L1501.5 1015.5L1494 1015.5L1492.5 1009.5L1492.5 993L1498.5 991.5L1500 978ZM1128 1075.5L1150.5 1083L1146 1096.5L1123.5 1087.5ZM828 1053L847.5 1065L796.5 1095L790.5 1080ZM967.5 1011L1027.5 1014L1018.5 1099.5L963 1048.5ZM858 1074L820.5 1108.5L892.5 1114.5L895.5 1087.5L873 1084.5ZM379.5 823.5L376.5 825L361.5 817.5L340.5 801L276 840L265.5 834L253.5 816L262.5 790.5L238.5 754.5L228 757.5L208.5 745.5L207 741L214.5 733.5L199.5 729L178.5 700.5L198 681L237 661.5L244.5 661.5L268.5 640.5L316.5 663L318 661.5L325.5 697.5L348 763.5L375 817.5ZM1333.5 340.5L1282.5 337.5L1236 318L1026 252L874.5 253.5L841.5 246L780 187.5L718.5 105L696 63L709.5 19.5L-117 27L-114 -436.5L-33 -444L-54 -582L-303 -595.5L-262.5 -679.5L-238.5 -738L-202.5 -775.5L-133.5 -829.5L-82.5 -850.5L-18 -885L79.5 -958.5L340.5 -699L322.5 -688.5L262.5 -681L205.5 -679.5L175.5 -664.5L189 -448.5L282 -447L306 -480L340.5 -535.5L357 -556.5L361.5 -576L346.5 -610.5L318 -625.5L351 -684L427.5 -609L369 -505.5L402 -442.5L591 -450L1291.5 249ZM1758 190.5L1824 141L1822.5 126L1863 94.5L1921.5 184.5L1951.5 258L1966.5 346.5L1933.5 349.5L1903.5 343.5L1851 316.5L1807.5 261ZM592.5 676.5L601.5 676.5L601.5 690L594 691.5L592.5 684ZM433.5 754.5L427.5 756L430.5 763.5L435 763.5ZM417 756L420 756L421.5 765L417 766.5ZM406.5 744L409.5 744L411 750L408 751.5ZM741 403.5L762 415.5L729 451.5L708 438ZM708 357L712.5 355.5L709.5 348L705 349.5ZM702 348L697.5 345L700.5 340.5L705 342ZM712.5 336L708 336L708 343.5L712.5 343.5ZM703.5 330L690 340.5L681 327L694.5 316.5ZM705 312L711 312L711 325.5L705 325.5ZM1644 679.5L1614 732L1599 739.5L1563 733.5L1537.5 718.5L1524 715.5L1519.5 730.5L1537.5 792L1588.5 922.5L1605 909L1600.5 894L1588.5 901.5L1572 864L1584 852L1587 856.5L1608 853.5L1620 879L1678.5 706.5L1662 706.5L1653 700.5ZM1842 517.5L1822.5 517.5L1788 526.5L1759.5 546L1762.5 573L1759.5 600L1753.5 612L1738.5 612L1734 634.5L1740 654L1797 685.5L1806 705L1812 711L1804.5 724.5L1851 741L1878 774L1950 582L1954.5 535.5L1926 525L1902 535.5L1845 528ZM955.5 999L967.5 987L969 988.5L958.5 1002ZM1588.5 561L1591.5 559.5L1606.5 573L1588.5 579L1588.5 567ZM820.5 1033.5L799.5 985.5L784.5 978L777 990L766.5 984L769.5 970.5L754.5 963L715.5 976.5L717 985.5L706.5 987L708 1000.5L690 988.5L693 946.5L724.5 940.5L747 948L748.5 951L750 948L774 946.5L790.5 940.5L826.5 957L862.5 967.5L823.5 1033.5ZM544.5 1378.5L739.5 1357.5L760.5 1365L757.5 1375.5L784.5 1381.5L777 1413L828 1420.5L876 1419L912 1410L936 1393.5L921 1369.5L946.5 1357.5L936 1344L982.5 1323L1176 1245L1183.5 1246.5L1197 1279.5L1206 1321.5L1207.5 1351.5L1216.5 1423.5L1210.5 1456.5L1174.5 1536L1147.5 1579.5L1129.5 1594.5L1092 1603.5L1018.5 1597.5L1005 1602L997.5 1617L990 1654.5L984 1669.5L964.5 1695L952.5 1695L906 1650L853.5 1632L819 1600.5L783 1602L751.5 1587L702 1596L691.5 1594.5L744 1518L630 1476L604.5 1521L589.5 1510.5L567 1492.5L559.5 1479L552 1432.5L537 1401L535.5 1393.5L541.5 1384.5ZM-10.5 1657.5L18 1690.5L64.5 1650L73.5 1644L46.5 1609.5ZM1771.5 76.5L1809 75L1845 81L1863 94.5L1822.5 126L1824 141ZM1966.5 346.5L1971 346.5L1962 277.5L1954.5 250.5L1917 162L1878 94.5L1858.5 78L1831.5 67.5L1774.5 70.5L1755 61.5L1738.5 39L1713 -31.5L1680 -63L1573.5 -109.5L1555.5 -112.5L1675.5 -58.5L1743 67.5L1771.5 76.5L1809 75L1845 81L1860 90L1921.5 184.5L1951.5 258ZM415.5 1581L459 1537.5L492 1570.5L450 1614ZM34.5 325.5L36 276L75 276L72 325.5ZM24 1689L28.5 1692L46.5 1674L42 1669.5ZM1423.5 348L1437 433.5L1476 510L1491 520.5L1515 505.5L1512 532.5L1486.5 534L1479 555L1483.5 561L1465.5 580.5L1408.5 456L1368 346.5ZM165 466.5L166.5 492L193.5 465ZM846 837L853.5 846L879 856.5L873 864L874.5 870L882 870L882 859.5L900 868.5L883.5 916.5L849 897L826.5 879L835.5 849L847.5 844.5ZM795 819L793.5 823.5L787.5 820.5L784.5 825L792 831L786 835.5L778.5 816L787.5 817.5ZM825 822L826.5 823.5L825 828L819 826.5L820.5 823.5L823.5 823.5ZM819 825L820.5 820.5L805.5 814.5L804 819L816 823.5ZM813 799.5L810 807L829.5 816L832.5 808.5L828 807ZM802.5 838.5L808.5 847.5L813 847.5L816 843L811.5 841.5ZM840 796.5L838.5 802.5L816 792L840 798ZM793.5 780L786 792L802.5 799.5L801 804L784.5 796.5L780 808.5L790.5 813L777 811.5L774 786L778.5 760.5L787.5 756L792 778.5ZM820.5 784.5L829.5 790.5L832.5 789ZM856.5 793.5L865.5 792L856.5 802.5L856.5 796.5ZM843 807L850.5 810L853.5 804L852 795L844.5 796.5L843 804ZM840 832.5L844.5 834L847.5 844.5L835.5 849L826.5 879L817.5 871.5L819 865.5L813 867L808.5 862.5L816 865.5L825 841.5L831 834L838.5 835.5ZM844.5 789L847.5 792L858 787.5L864 783L856.5 786L856.5 784.5ZM825 768L826.5 778.5L840 781.5L828 768ZM795 756L793.5 774L796.5 766.5L814.5 774L808.5 768L810 763.5L816 765L811.5 760.5L816 756L828 765L822 750L802.5 756ZM795 781.5L792 787.5L793.5 781.5ZM424.5 795L429 795L429 804L424.5 804ZM1119 919.5L1111.5 921L1074 978L1074 985.5L1102.5 984L1137 976.5L1120.5 921ZM1111.5 915L1072.5 976.5L1071 987L1045.5 990L1081.5 942L1093.5 903L1111.5 913.5ZM201 1141.5L217.5 1141.5L220.5 1164L201 1164ZM619.5 379.5L621 415.5L663 414L667.5 387L663 375ZM592.5 358.5L607.5 367.5L628.5 372L628.5 331.5L594 331.5ZM1855.5 6L1938 40.5L1950 55.5L1953 69L1950 84L1938 94.5L1921.5 100.5L1906.5 96L1888.5 76.5ZM1819.5 60L1831.5 54L1839 45L1846.5 21L1875 81L1860 67.5L1837.5 60ZM1750.5 -4.5L1776 -19.5L1792.5 -19.5L1830 -3L1840.5 18L1839 31.5L1833 43.5L1821 52.5L1783.5 58.5L1770 55.5L1753.5 45L1746 33L1743 15ZM1687.5 -66L1789.5 -24L1773 -24L1756.5 -16.5L1747.5 -6L1738.5 16.5L1740 28.5L1726.5 -16.5L1716 -39L1701 -55.5ZM1819.5 -24L1776 -100.5L1752 -121.5L1729.5 -124.5L1717.5 -118.5L1711.5 -108L1708.5 -97.5L1708.5 -85.5L1713 -75L1726.5 -63ZM1792.5 -103.5L1809 -88.5L1828.5 -79.5L1854 -78L1839 -72L1830 -61.5L1827 -43.5ZM1840.5 -16.5L1831.5 -52.5L1840.5 -66L1858.5 -75L1881 -78L1905 -75L1920 -64.5L1927.5 -52.5L1929 -36L1926 -24L1918.5 -12L1905 -3L1890 0L1872 -1.5ZM-81 1708.5L-19.5 1654.5L-52.5 1624.5L-64.5 1632L-82.5 1626L-121.5 1663.5ZM-79.5 528L-81 553.5L-9 556.5L-9 529.5ZM-55.5 606L-46.5 609L-45 604.5L-52.5 601.5Z" fill="#ceead6" />
                 <path d="M85.5 243L99 240L100.5 246L87 250.5ZM481.5 646.5L499.5 645L498 628.5L480 630ZM748.5 483L754.5 501L741 505.5L736.5 486ZM859.5 469.5L859.5 486L844.5 486L843 469.5ZM714 577.5L714 589.5L705 589.5L705 576ZM745.5 619.5L745.5 633L738 633L738 619.5ZM750 610.5L750 618L747 618L747 610.5ZM748.5 600L751.5 600L751.5 607.5L747 607.5ZM747 585L753 585L753 595.5L747 594ZM741 586.5L744 586.5L744 594L739.5 594ZM733.5 547.5L736.5 553.5L729 558L726 552ZM1476 873L1492.5 873L1494 886.5L1476 886.5ZM1407 858L1401 858L1401 849L1407 849ZM484.5 592.5L484.5 598.5L492 598.5L492 592.5ZM478.5 609L480 622.5L493.5 621L492 607.5ZM559.5 813L543 813L543 828L559.5 828ZM1441.5 870L1440 915L1473 916.5L1474.5 870ZM633 558L640.5 556.5L637.5 544.5L630 546ZM588 538.5L591 546L594 544.5L592.5 537ZM595.5 537L597 543L601.5 541.5L600 535.5ZM1413 844.5L1416 844.5L1417.5 850.5L1413 850.5ZM1416 852L1416 865.5L1423.5 865.5L1423.5 852ZM1417.5 850.5L1432.5 850.5L1431 838.5L1419 838.5ZM1423.5 852L1423.5 865.5L1431 865.5L1431 852ZM1413 838.5L1413 843L1417.5 843L1417.5 837ZM1401 858L1407 858L1407 868.5L1401 868.5ZM543 648L544.5 658.5L549 657L547.5 648ZM472.5 771L489 771L489 786L472.5 786ZM597 555L598.5 561L603 561L600 553.5ZM601.5 553.5L604.5 559.5L607.5 558L606 552ZM622.5 624L622.5 631.5L627 631.5L625.5 624ZM628.5 627L630 634.5L633 634.5L631.5 627ZM541.5 541.5L546 547.5L549 544.5L544.5 538.5ZM532.5 622.5L534 630L537 628.5L535.5 621ZM96 177L102 174L105 184.5L99 186ZM1171.5 1012.5L1188 1003.5L1194 1012.5L1177.5 1023ZM1189.5 1054.5L1206 1053L1207.5 1069.5L1189.5 1069.5ZM1201.5 1069.5L1213.5 1069.5L1213.5 1080L1201.5 1081.5ZM1206 1084.5L1218 1084.5L1218 1093.5L1206 1093.5ZM1351.5 996L1353 1012.5L1371 1011L1369.5 994.5ZM627 883.5L643.5 885L642 900L625.5 898.5ZM705 913.5L712.5 913.5L712.5 927L705 925.5ZM645 870L657 871.5L655.5 888L645 888ZM567 942L573 942L573 946.5L567 946.5ZM1794 898.5L1815 889.5L1825.5 895.5L1837.5 910.5L1834.5 951L1824 963L1810.5 967.5L1794 952.5ZM1746 906L1756.5 907.5L1756.5 922.5L1746 921ZM1746 934.5L1756.5 934.5L1756.5 949.5L1746 949.5ZM1798.5 906L1827 906L1827 952.5L1798.5 952.5ZM1060.5 997.5L1071 997.5L1072.5 1015.5L1062 1015.5ZM1098 997.5L1110 1047L1129.5 1042.5L1119 993ZM1137 1111.5L1215 1140L1201.5 1183.5L1125 1155ZM1069.5 1056L1078.5 1047L1099.5 1069.5L1092 1077L1084.5 1072.5ZM280.5 522L295.5 525L291 540L277.5 537ZM322.5 546L319.5 553.5L325.5 556.5L328.5 547.5ZM270 550.5L289.5 555L277.5 601.5L256.5 597ZM675 919.5L681 916.5L685.5 919.5L685.5 922.5L675 924ZM631.5 912L651 910.5L651 918L631.5 919.5ZM612 892.5L612 882L619.5 882L618 892.5ZM754.5 892.5L757.5 892.5L757.5 900L754.5 900ZM612 894L618 894L618 901.5L612 901.5ZM295.5 547.5L300 537L312 540L307.5 552ZM964.5 1011L963 1038L954 1038L955.5 1018.5L960 1011ZM1003.5 1065L1017 1066.5L1015.5 1075.5L1002 1074ZM1705.5 894L1731 894L1731 861L1708.5 874.5L1705.5 882ZM957 937.5L961.5 967.5L972 978L981 982.5L1003.5 987L1039.5 984L1071 945L1081.5 922.5L1086 901.5L1029 879L1015.5 900L990 928.5L982.5 928.5ZM990 1062L1021.5 1063.5L1026 1015.5L993 1012.5ZM990 1068L988.5 1072.5L999 1077L1000.5 1072.5ZM979.5 1057.5L996 1060.5L1005 1054.5L1008 1029L1002 1020L985.5 1018.5L976.5 1024.5L975 1045.5ZM1738.5 850.5L1861.5 850.5L1863 975L1809 997.5L1809 1015.5L1758 1015.5L1722 1030.5L1704 951L1704 874.5ZM534 813L541.5 813L541.5 826.5L532.5 825ZM15 430.5L18 429L18 409.5L6 414L6 430.5ZM48 1609.5L55.5 1603.5L63 1614L55.5 1618.5ZM12 1447.5L21 1438.5L27 1446L18 1455ZM1491 1521L1512 1498.5L1543.5 1528.5L1522.5 1551ZM1498.5 1407L1491 1401L1500 1392L1507.5 1398ZM1644 1323L1714.5 1344L1689 1377L1621.5 1368L1620 1362L1606.5 1356ZM138 331.5L129 343.5L135 348L144 336ZM300 558L324 565.5L312 612L288 604.5L298.5 567ZM660 843L660 850.5L673.5 850.5L673.5 843ZM-48 43.5L-78 43.5L-78 94.5L-48 94.5ZM-78 97.5L-48 99L-46.5 145.5L-78 147ZM37.5 24L52.5 24L52.5 39L37.5 39ZM54 28.5L67.5 28.5L69 40.5L54 40.5ZM69 27L70.5 39L85.5 39L85.5 27ZM45 46.5L45 55.5L69 57L69 45ZM-36 418.5L-36 427.5L-22.5 429L-22.5 418.5ZM-28.5 439.5L-28.5 447L-12 448.5L-12 439.5Z" fill="#c3e4cd" />
                 <path d="M330 870L324 883.5L328.5 889.5L337.5 897L349.5 897L357 883.5L333 865.5ZM400.5 843L405 856.5L405 876L402 882L379.5 886.5L361.5 885L354 900L360 907.5L364.5 906L364.5 901.5L369 900L379.5 919.5L391.5 924L408 918L414 925.5L430.5 931.5L439.5 912L433.5 904.5L427.5 879L403.5 841.5ZM276 852L273 861L289.5 868.5L297 876L318 883.5L322.5 862.5L301.5 859.5L282 850.5ZM226.5 1008L213 1014L211.5 1029L213 1038L222 1041L229.5 1038L229.5 1015.5ZM381 712.5L390 717L390 729L403.5 766.5L403.5 769.5L393 771L387 777L391.5 805.5L402 829.5L393 823.5L378 780L378 769.5L372 717L378 712.5ZM237 796.5L232.5 802.5L244.5 846L265.5 862.5L274.5 843L256.5 832.5L249 820.5L250.5 799.5ZM231 420L226.5 424.5L223.5 433.5L217.5 436.5L214.5 451.5L217.5 451.5L217.5 469.5L228 447L232.5 444L228 442.5L234 423ZM876 970.5L889.5 976.5L919.5 1000.5L925.5 1008L927 1023L913.5 1038L898.5 1030.5L898.5 1021.5L895.5 1020L886.5 1020L889.5 1014L888 1012.5L871.5 1003.5L865.5 996L876 972ZM721.5 931.5L733.5 927L739.5 930L760.5 925.5L768 918L778.5 915L787.5 924L825 931.5L855 951L849 963L826.5 957L790.5 940.5L774 946.5L750 948L748.5 951L747 948L724.5 940.5L723 937.5ZM735 697.5L742.5 691.5L751.5 694.5L754.5 700.5L763.5 697.5L772.5 700.5L777 696L783 700.5L781.5 703.5L766.5 703.5L744 712.5L739.5 711L738 706.5ZM706.5 690L691.5 699L684 699L630 687L640.5 694.5L676.5 705L673.5 724.5L675 727.5L687 712.5L702 705L708 703.5L712.5 712.5L721.5 717L735 715.5L730.5 700.5L715.5 693L708 694.5L708 691.5ZM783 693L804 678L813 676.5L816 682.5L810 691.5L796.5 693L786 697.5ZM529.5 970.5L586.5 963L586.5 987L531 990L529.5 988.5L528 984ZM592.5 961.5L640.5 955.5L637.5 985.5L634.5 988.5L591 988.5L589.5 964.5ZM589.5 993L592.5 1020L630 1021.5L633 1020L634.5 991.5L592.5 991.5ZM532.5 991.5L586.5 991.5L588 1021.5L583.5 1023L529.5 1005L529.5 993ZM259.5 619.5L268.5 630L273 624L261 618ZM283.5 630L279 636L286.5 640.5L288 631.5ZM294 634.5L289.5 642L306 652.5L310.5 642L295.5 633ZM276 625.5L273 631.5L277.5 634.5L282 628.5ZM622.5 1038L621 1045.5L616.5 1045.5L616.5 1038ZM624 1038L631.5 1038L624 1047ZM1285.5 1092L1303.5 1069.5L1326 1083L1327.5 1086L1312.5 1110L1308 1110L1285.5 1093.5ZM1309.5 1119L1296 1141.5L1321.5 1159.5L1336.5 1132.5L1311 1117.5ZM1266 1123.5L1282.5 1098L1308 1116L1291.5 1140L1267.5 1125ZM1329 1089L1314 1113L1339.5 1131L1341 1129.5L1356 1105.5L1330.5 1087.5ZM1029 514.5L1030.5 511.5L1032 513L1032 516ZM1345.5 1258.5L1365 1243.5L1369.5 1245L1362 1264.5L1347 1258.5ZM1332 1275L1344 1281L1353 1281L1357.5 1278L1359 1267.5L1342.5 1260L1330.5 1267.5L1330.5 1275ZM873 969L876 970.5L874.5 973.5L849 963L852 957L858 957L864 963ZM441 927L463.5 936L463.5 939L462 940.5L441 931.5L441 927ZM375 714L381 712.5L375 694.5L364.5 678L351 660L349.5 652.5L346.5 660L369 690L375 712.5ZM927 1023L1018.5 1102.5L1026 1117.5L1027.5 1132.5L1020 1132.5L1020 1125L1012.5 1110L939 1047L934.5 1048.5L939 1039.5L924 1027.5ZM736.5 687L796.5 682.5L783 708L732 726L702 708Z" fill="#aadaff" />
@@ -449,9 +450,9 @@
               </svg>
             </div>
           </div>
-          <div id="map-zoom-controls" class="absolute right-3 bottom-3 z-20 flex-col gap-2">
-            <button id="map-zoom-in" type="button" aria-label="Zoom in" class="w-11 h-11 rounded-lg bg-[var(--card)] border border-[var(--border)] shadow-md text-xl font-bold text-[var(--primary)] flex items-center justify-center">+</button>
-            <button id="map-zoom-out" type="button" aria-label="Zoom out" class="w-11 h-11 rounded-lg bg-[var(--card)] border border-[var(--border)] shadow-md text-xl font-bold text-[var(--primary)] flex items-center justify-center">−</button>
+          <div id="map-zoom-controls" class="absolute right-2.5 bottom-2.5 z-20 flex-col gap-1.5">
+            <button id="map-zoom-in" type="button" aria-label="Zoom in" class="w-8 h-8 sm:w-9 sm:h-9 rounded-lg bg-[var(--card)]/90 backdrop-blur-sm border border-[var(--border)] shadow-sm text-lg font-bold text-[var(--primary)] hover:bg-[var(--card)] transition flex items-center justify-center">+</button>
+            <button id="map-zoom-out" type="button" aria-label="Zoom out" class="w-8 h-8 sm:w-9 sm:h-9 rounded-lg bg-[var(--card)]/90 backdrop-blur-sm border border-[var(--border)] shadow-sm text-lg font-bold text-[var(--primary)] hover:bg-[var(--card)] transition flex items-center justify-center">−</button>
           </div>
         </div>
       </div>
@@ -461,10 +462,14 @@
     <div id="schedule-drawer" class="fixed inset-x-0 top-2 bottom-0 z-40 flex flex-col overflow-hidden rounded-t-2xl bg-[var(--background)] shadow-[0_-10px_30px_rgba(0,0,0,0.18)]" style="transform: translateY(calc(100% - 52px));">
       <div id="routes-block" class="shrink-0 bg-[var(--card)] border border-b-0 border-[var(--border)] rounded-t-2xl overflow-hidden">
         <div id="drawer-handle" class="bg-[var(--table-header)] text-[var(--primary-foreground)] cursor-grab select-none" role="button" aria-expanded="false" aria-controls="drawer-content">
-          <div id="routes-grip-row" class="flex justify-center pt-2 pb-1 touch-none">
-            <span id="routes-bar-grip" aria-hidden="true" class="w-10 h-1 rounded-full bg-white/60"></span>
+          <div id="routes-grip-row" class="flex flex-col items-center justify-center gap-1 pt-2.5 pb-1.5 touch-none">
+            <span id="routes-bar-grip" aria-hidden="true" class="w-12 h-1.5 rounded-full bg-white/75"></span>
+            <span id="drawer-cue" class="inline-flex items-center gap-1 text-[10px] font-medium tracking-wide text-white/75 leading-none">
+              <svg id="drawer-cue-arrow" width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" class="transition-transform duration-200" aria-hidden="true"><polyline points="18 15 12 9 6 15"></polyline></svg>
+              <span id="drawer-cue-text">Pull up for timetable</span>
+            </span>
           </div>
-          <div id="routes-bar-row" class="px-4 pt-0.5 pb-2.5 flex items-center gap-2 overflow-x-auto whitespace-nowrap touch-pan-x">
+          <div id="routes-bar-row" class="px-4 pt-0.5 pb-3 flex items-center gap-2 overflow-x-auto whitespace-nowrap touch-pan-x">
             <span class="text-xs font-semibold text-[var(--primary-foreground)] shrink-0">Choose a route</span>
             <div id="route-bar" class="flex items-center gap-1.5">
               <!-- Populated by JS -->
@@ -472,11 +477,11 @@
           </div>
         </div>
 
-        <div id="route-next" class="hidden border-t border-[var(--border)] px-4 py-2.5 flex-col gap-1 text-xs cursor-grab select-none touch-none">
+        <div id="route-next" class="hidden border-t border-[var(--border)] px-4 py-3 flex-col gap-1 text-xs cursor-grab select-none touch-none">
           <!-- Populated by JS when a route is selected -->
         </div>
 
-        <div id="route-info" class="hidden border-t border-[var(--border)] px-4 py-2.5 flex-col gap-1 text-xs">
+        <div id="route-info" class="hidden border-t border-[var(--border)] px-4 py-2.5 flex-col gap-1 text-xs cursor-grab select-none touch-none">
           <!-- Populated by JS when a route is selected -->
         </div>
       </div>
@@ -544,7 +549,7 @@
       const MAP_VIEWBOX_H = 1611;
       const MAP_BOUNDS = { minLat: 1.5423, maxLat: 1.577, minLng: 103.6182, maxLng: 103.657 };
       const MAP_MIN_ZOOM = 1;
-      const MAP_MAX_ZOOM = 3.5;
+      const MAP_MAX_ZOOM = 5.5;
       const SVG_NS = "http://www.w3.org/2000/svg";
       const PIN_PATH_D = "M 0 0 C -4.4 -7.8 -10 -12.2 -10 -18 A 10 10 0 1 1 10 -18 C 10 -12.2 4.4 -7.8 0 0 Z";
       const PIN_LABEL_OVERRIDES = { "Center Point (CP / FABU)": "Center Point (CP)" };
@@ -1778,6 +1783,8 @@
       const scheduleDrawer = document.getElementById("schedule-drawer");
       const routesBlock = document.getElementById("routes-block");
       const drawerHandle = document.getElementById("drawer-handle");
+      const drawerCueArrow = document.getElementById("drawer-cue-arrow");
+      const drawerCueText = document.getElementById("drawer-cue-text");
       const routesBarRow = document.getElementById("routes-bar-row");
       const drawerContent = document.getElementById("drawer-content");
       const tablesRoot = document.getElementById("tables-root");
@@ -1852,12 +1859,36 @@
         return mapView.scale > 1.001;
       }
 
+      function getMapBaseViewSize() {
+        const rect = utmMap && typeof utmMap.getBoundingClientRect === "function" ? utmMap.getBoundingClientRect() : null;
+        const aspect = rect && rect.width > 10 && rect.height > 10
+          ? rect.width / rect.height
+          : MAP_VIEWBOX_W / MAP_VIEWBOX_H;
+        const baseAspect = MAP_VIEWBOX_W / MAP_VIEWBOX_H;
+        if (aspect >= baseAspect) {
+          return { w: MAP_VIEWBOX_H * aspect, h: MAP_VIEWBOX_H };
+        }
+        return { w: MAP_VIEWBOX_W, h: MAP_VIEWBOX_W / aspect };
+      }
+
       function applyMapViewBox() {
         mapView.scale = Math.max(MAP_MIN_ZOOM, Math.min(MAP_MAX_ZOOM, mapView.scale));
-        mapView.w = MAP_VIEWBOX_W / mapView.scale;
-        mapView.h = MAP_VIEWBOX_H / mapView.scale;
-        mapView.x = Math.max(0, Math.min(MAP_VIEWBOX_W - mapView.w, mapView.x));
-        mapView.y = Math.max(0, Math.min(MAP_VIEWBOX_H - mapView.h, mapView.y));
+        const base = getMapBaseViewSize();
+        mapView.w = base.w / mapView.scale;
+        mapView.h = base.h / mapView.scale;
+
+        if (mapView.w >= MAP_VIEWBOX_W) {
+          mapView.x = (MAP_VIEWBOX_W - mapView.w) / 2;
+        } else {
+          const padX = 140;
+          mapView.x = Math.max(-padX, Math.min(MAP_VIEWBOX_W - mapView.w + padX, mapView.x));
+        }
+        if (mapView.h >= MAP_VIEWBOX_H) {
+          mapView.y = (MAP_VIEWBOX_H - mapView.h) / 2;
+        } else {
+          const padY = 120;
+          mapView.y = Math.max(-padY, Math.min(MAP_VIEWBOX_H - mapView.h + padY, mapView.y));
+        }
 
         const fmt = (v) => String(Math.round(v * 10) / 10);
         utmMap.setAttribute("viewBox", `${fmt(mapView.x)} ${fmt(mapView.y)} ${fmt(mapView.w)} ${fmt(mapView.h)}`);
@@ -1871,8 +1902,9 @@
         const relX = mapView.w > 0 ? (fx - mapView.x) / mapView.w : 0.5;
         const relY = mapView.h > 0 ? (fy - mapView.y) / mapView.h : 0.5;
         mapView.scale = clamped;
-        const nextW = MAP_VIEWBOX_W / clamped;
-        const nextH = MAP_VIEWBOX_H / clamped;
+        const base = getMapBaseViewSize();
+        const nextW = base.w / clamped;
+        const nextH = base.h / clamped;
         mapView.x = fx - relX * nextW;
         mapView.y = fy - relY * nextH;
         applyMapViewBox();
@@ -1885,11 +1917,22 @@
         applyMapViewBox();
       }
 
-      // Mobile only: selecting a route auto-zooms the map so that route fills the view.
-      // Desktop (>=640px) never auto-zooms. Skipped when matchMedia is unavailable (MiniDOM tests).
+      // Auto-frame the active route or trip cleanly on BOTH desktop and mobile
       let lastRouteFitKey = "";
 
-      function getRouteTrackBBox(zone) {
+      function getRouteTrackBBox(zone, mode) {
+        const m = mode || currentMode();
+        const geom = getRouteTrackGeometry()[m] && getRouteTrackGeometry()[m][zone];
+        if (geom && geom.pts && geom.pts.length >= 2) {
+          let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+          for (const [x, y] of geom.pts) {
+            if (x < minX) minX = x;
+            if (x > maxX) maxX = x;
+            if (y < minY) minY = y;
+            if (y > maxY) maxY = y;
+          }
+          if (isFinite(minX)) return { minX, minY, maxX, maxY };
+        }
         const track = utmMap.querySelector(`.route-track[data-zone="${zone}"]`);
         if (!track) return null;
         const path = track.querySelector("path");
@@ -2201,60 +2244,50 @@
 
       function fitMapToBBox(bbox, maxZoomCap) {
         if (!bbox) return;
-        const spanX = Math.max(120, bbox.maxX - bbox.minX);
-        const spanY = Math.max(120, bbox.maxY - bbox.minY);
-        const padX = Math.max(55, spanX * 0.14);
-        const padY = Math.max(55, spanY * 0.14);
-        const boxW = spanX + padX * 2;
-        const boxH = spanY + padY * 2;
+        const spanX = Math.max(140, bbox.maxX - bbox.minX);
+        const spanY = Math.max(140, bbox.maxY - bbox.minY);
+        const padLeft = Math.max(95, spanX * 0.20);
+        const padRight = Math.max(135, spanX * 0.26);
+        const padTop = Math.max(90, spanY * 0.24);
+        const padBottom = Math.max(75, spanY * 0.20);
+        const boxW = spanX + padLeft + padRight;
+        const boxH = spanY + padTop + padBottom;
+        const cx = bbox.minX - padLeft + boxW / 2;
+        const cy = bbox.minY - padTop + boxH / 2;
+        const base = getMapBaseViewSize();
         const cap = typeof maxZoomCap === "number" ? maxZoomCap : MAP_MAX_ZOOM;
-        const scale = Math.max(MAP_MIN_ZOOM, Math.min(cap, Math.min(MAP_VIEWBOX_W / boxW, MAP_VIEWBOX_H / boxH)));
+        const scale = Math.max(MAP_MIN_ZOOM, Math.min(cap, Math.min(base.w / boxW, base.h / boxH)));
         mapView.scale = scale;
-        mapView.w = MAP_VIEWBOX_W / scale;
-        mapView.h = MAP_VIEWBOX_H / scale;
-        mapView.x = (bbox.minX + bbox.maxX) / 2 - mapView.w / 2;
-        mapView.y = (bbox.minY + bbox.maxY) / 2 - mapView.h / 2;
+        mapView.w = base.w / scale;
+        mapView.h = base.h / scale;
+        mapView.x = cx - mapView.w / 2;
+        mapView.y = cy - mapView.h / 2;
         applyMapViewBox();
       }
 
-      function autoFitRouteOnMobile(ctx) {
-        if (typeof window.matchMedia !== "function") return;
-        if (!window.matchMedia("(max-width: 639px)").matches) return;
-
+      function autoFitMapToFocus(ctx) {
         const activeOpt = getActiveTripOption();
         if (state.destLocIdx !== null && activeOpt) {
-          const tripKey = `trip:${state.destLocIdx}:${state.selectedOptionIdx}:${activeOpt.key}`;
+          const tripKey = `trip:${state.destLocIdx}:${state.selectedOptionIdx}:${activeOpt.key}:${geo.status === "ready" ? 1 : 0}`;
           if (tripKey === lastRouteFitKey) return;
           lastRouteFitKey = tripKey;
           const bbox = getTripBBox(activeOpt, ctx);
           if (bbox) {
-            fitMapToBBox(bbox, 2.8);
+            fitMapToBBox(bbox, 4.2);
             return;
           }
         }
 
-        const key = state.zone === null ? "" : `${state.weekday}:${state.zone}`;
+        const key = state.zone === null ? "" : `route:${state.weekday}:${state.zone}`;
         if (key === lastRouteFitKey) return;
         lastRouteFitKey = key;
         if (!key || !ctx.dayZones.includes(state.zone)) {
           resetMapViewToDefault();
           return;
         }
-        const bbox = getRouteTrackBBox(state.zone);
+        const bbox = getRouteTrackBBox(state.zone, ctx.mode);
         if (!bbox) return;
-        const spanX = bbox.maxX - bbox.minX;
-        const spanY = bbox.maxY - bbox.minY;
-        const padX = Math.max(40, spanX * 0.08);
-        const padY = Math.max(40, spanY * 0.08);
-        const boxW = spanX + padX * 2;
-        const boxH = spanY + padY * 2;
-        const scale = Math.max(MAP_MIN_ZOOM, Math.min(MAP_MAX_ZOOM, Math.min(MAP_VIEWBOX_W / boxW, MAP_VIEWBOX_H / boxH)));
-        mapView.scale = scale;
-        mapView.w = MAP_VIEWBOX_W / scale;
-        mapView.h = MAP_VIEWBOX_H / scale;
-        mapView.x = (bbox.minX + bbox.maxX) / 2 - mapView.w / 2;
-        mapView.y = (bbox.minY + bbox.maxY) / 2 - mapView.h / 2;
-        applyMapViewBox();
+        fitMapToBBox(bbox, 3.2);
       }
 
       function renderPosterSlide(nextIndex) {
@@ -2595,7 +2628,9 @@
         layerPing.appendChild(ring);
         layerPing.appendChild(core);
 
-        centerMapOnSvgPoint(loc.x, loc.y);
+        if (state.destLocIdx === null || !getActiveTripOption()) {
+          centerMapOnSvgPoint(loc.x, loc.y);
+        }
 
         if (mapScroll.scrollWidth > mapScroll.clientWidth) {
           const mapRect = utmMap.getBoundingClientRect();
@@ -2884,6 +2919,8 @@
         if (!scheduleDrawer) return;
         scheduleDrawer.classList.toggle("is-open", drawerOpen);
         if (drawerHandle) drawerHandle.setAttribute("aria-expanded", String(drawerOpen));
+        if (drawerCueArrow) drawerCueArrow.style.transform = drawerOpen ? "rotate(180deg)" : "";
+        if (drawerCueText) drawerCueText.textContent = drawerOpen ? "Hide timetable" : "Pull up for timetable";
         if (document.body && document.body.style) {
           document.body.style.overflow = drawerOpen ? "hidden" : "";
         }
@@ -2895,7 +2932,9 @@
         const handleEl = drawerHandle || routesBarRow;
         const barH = (handleEl && handleEl.offsetHeight) || 0;
         const nextH = routeNext && !routeNext.classList.contains("hidden") ? (routeNext.offsetHeight || 0) : 0;
-        drawerPeek = barH + nextH;
+        const infoH = routeInfo && !routeInfo.classList.contains("hidden") ? (routeInfo.offsetHeight || 0) : 0;
+        const blockH = routesBlock && routesBlock.offsetHeight ? routesBlock.offsetHeight : 0;
+        drawerPeek = Math.max(blockH, barH + nextH + infoH);
         if (pageShell) pageShell.style.paddingBottom = (drawerPeek + 20) + "px";
         if (!drawerDrag && !drawerBounceResetTimer) applyDrawerTransform();
       }
@@ -3786,7 +3825,7 @@
         renderRouteBar(ctx);
         renderRouteInfo(ctx);
         renderMap(ctx);
-        autoFitRouteOnMobile(ctx);
+        autoFitMapToFocus(ctx);
         renderSchedule(ctx);
         updateDrawerPeek();
         if (state.zone !== null) triggerDrawerPeekHintOnce();
@@ -3878,11 +3917,11 @@
           if (btn) toggleRoute(btn.dataset.zone);
         });
 
-        // Bottom-sheet drawer: drag from the maroon handle or Next Departure peek; tap blank area toggles.
+        // Bottom-sheet drawer: drag from the maroon handle, Next Departure, or route stops preview; tap blank area toggles.
         // NOTE: no setPointerCapture here — capture retargets the follow-up `click` to the
         // container, which would swallow route-button clicks and toggle the drawer instead.
         // Use document-level move/up listeners so dragging keeps working outside the handle.
-        const drawerTriggerEls = [drawerHandle || routesBarRow, routeNext].filter(Boolean);
+        const drawerTriggerEls = [drawerHandle || routesBarRow, routeNext, routeInfo].filter(Boolean);
         drawerTriggerEls.forEach((el) => {
           el.addEventListener("pointerdown", (e) => {
             if (typeof e.button === "number" && e.button !== 0) return;
@@ -3954,13 +3993,25 @@
           });
         });
 
-        window.addEventListener("resize", updateDrawerPeek);
+        window.addEventListener("resize", () => {
+          updateDrawerPeek();
+          lastRouteFitKey = "";
+          autoFitMapToFocus(getContextSnapshot());
+        });
         if (typeof ResizeObserver !== "undefined") {
           const drawerRO = new ResizeObserver(() => updateDrawerPeek());
+          if (routesBlock) drawerRO.observe(routesBlock);
           drawerRO.observe(drawerHandle || routesBarRow);
           drawerRO.observe(routeNext);
+          if (routeInfo) drawerRO.observe(routeInfo);
         }
-        if (typeof requestAnimationFrame === "function") requestAnimationFrame(() => updateDrawerPeek());
+        if (typeof requestAnimationFrame === "function") {
+          requestAnimationFrame(() => {
+            updateDrawerPeek();
+            lastRouteFitKey = "";
+            autoFitMapToFocus(getContextSnapshot());
+          });
+        }
         setTimeout(updateDrawerPeek, 60);
 
         // Map Pan/Zoom Gestures
@@ -4001,9 +4052,10 @@
           const midX = (pts[0].x + pts[1].x) / 2;
           const midY = (pts[0].y + pts[1].y) / 2;
           const nextScale = Math.max(MAP_MIN_ZOOM, Math.min(MAP_MAX_ZOOM, pinchState.startScale * (dist / pinchState.startDist)));
+          const base = getMapBaseViewSize();
           mapView.scale = nextScale;
-          mapView.w = MAP_VIEWBOX_W / nextScale;
-          mapView.h = MAP_VIEWBOX_H / nextScale;
+          mapView.w = base.w / nextScale;
+          mapView.h = base.h / nextScale;
           mapView.x = pinchState.anchorX - ((midX - rect.left) / pxW) * mapView.w;
           mapView.y = pinchState.anchorY - ((midY - rect.top) / pxH) * mapView.h;
           applyMapViewBox();
