@@ -72,7 +72,7 @@
       transition: stroke-width 0.18s ease;
     }
     .route-track.is-selected path {
-      stroke-width: 4.8;
+      stroke-width: 7.2;
     }
     .route-pin {
       filter: drop-shadow(0 1.5px 2.5px rgba(107, 15, 26, 0.35));
@@ -139,6 +139,13 @@
       }
       #utm-map {
         touch-action: none;
+      }
+      /* mobile map is ~0.2x scale: thicken route strokes so they stay visible (6.3 -> ~1.3px otherwise) */
+      .route-track path {
+        stroke-width: 12;
+      }
+      .route-track.is-selected path {
+        stroke-width: 16;
       }
       #loc-search,
       #dt-trigger {
