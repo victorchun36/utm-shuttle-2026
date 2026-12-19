@@ -236,7 +236,11 @@
       .trip-seg-chevron {
         stroke-width: 5.2;
       }
-      #loc-search,
+      /* 16px on the text input stops iOS Safari from auto-zooming the page on focus */
+      #loc-search {
+        height: 44px;
+        font-size: 16px;
+      }
       #map-locate-btn {
         height: 44px;
         font-size: 14px;
