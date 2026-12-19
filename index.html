@@ -180,7 +180,7 @@
       fill: #d97706;
     }
     .route-pin-pill.is-dest {
-      fill: #e53935;
+      fill: #d90429;
     }
 
     /* Bottom-sheet drawer (the maroon Routes bar is the handle) */
@@ -489,8 +489,7 @@
             </span>
           </div>
           <div id="routes-bar-row" class="px-4 pt-0.5 pb-3 flex items-center gap-2 overflow-x-auto whitespace-nowrap touch-pan-x">
-            <span class="text-xs font-semibold text-[var(--primary-foreground)] shrink-0">Choose a route</span>
-            <div id="route-bar" class="flex items-center gap-1.5">
+            <div id="route-bar" aria-label="Choose a route" class="flex items-center gap-1.5">
               <!-- Populated by JS -->
             </div>
           </div>
@@ -2847,13 +2846,10 @@
             const rowCls = isMatch
               ? "leading-snug rounded-md bg-[var(--content)] px-1.5 py-0.5 -ml-1.5 w-fit inline-flex items-baseline gap-x-1.5 gap-y-0.5 flex-wrap"
               : (isOther ? "leading-snug opacity-45 inline-flex items-baseline gap-x-1.5 gap-y-0.5 flex-wrap" : "leading-snug inline-flex items-baseline gap-x-1.5 gap-y-0.5 flex-wrap");
-            const badge = isMatch
-              ? `<span style="background-color:${zColor};" class="self-center px-1.5 py-0.5 rounded text-[10px] font-bold text-white leading-none whitespace-nowrap">Your bus</span>`
-              : "";
             const timeEl = min !== null
               ? `<strong style="color:${zColor};" class="text-[15px] font-extrabold font-mono tabular-nums leading-none whitespace-nowrap">${fmtHHMM(min)}</strong><span class="text-[11px] font-semibold text-[var(--muted-foreground)] whitespace-nowrap">· ${formatCountdown(min - ctx.timeMin)}</span>`
               : `<strong class="text-[15px] font-extrabold leading-none text-[var(--muted-foreground)]">—</strong>`;
-            return `<div class="${rowCls}"><span style="color:${zColor};" class="font-semibold">${label}</span>${timeEl}${badge}</div>`;
+            return `<div class="${rowCls}"><span style="color:${zColor};" class="font-semibold">${label}</span>${timeEl}</div>`;
           };
           nextBodyHtml = `${rNextLine(rModel.labelNextA, rModel.minA, "a")}${rNextLine(rModel.labelNextB, rModel.minB, "b")}`;
         } else {
@@ -3246,7 +3242,7 @@
           specialRole.set(destIdx, {
             role: "dest",
             prefix: "Dest · ",
-            pinFill: "#e53935",
+            pinFill: "#d90429",
             pillCls: "route-pin-pill is-dest",
             priority: 4
           });
@@ -3631,25 +3627,9 @@
           }).join(`<span class="text-[var(--placeholder)] mx-0.5">›</span>`);
         };
 
-        // Line 1: Plain everyday guidance (left) + Countdown & boarding→arrival time (right)
+        // Line 1: Plain everyday guidance (left) + status/distance (right; no estimated bus times shown)
         let leftHtml = "";
         let rightHtml = "";
-
-        const buildTimeAnchor = (accentColor) => {
-          const waitMin = opt.estBoardMin - ctx.timeMin;
-          const waitText = ctx.friBreak ? `Fri break · ${formatCountdown(waitMin)}` : formatCountdown(waitMin);
-          const waitCls = ctx.friBreak ? "text-amber-700" : "";
-          const waitStyle = ctx.friBreak ? "" : `style="color:${accentColor};"`;
-          return `
-            <div class="flex flex-col items-end gap-0.5 shrink-0">
-              <span ${waitStyle} class="text-[11px] font-bold leading-none whitespace-nowrap ${waitCls}">${waitText}</span>
-              <span class="inline-flex items-baseline gap-1 whitespace-nowrap font-mono tabular-nums text-xs leading-none">
-                <strong style="color:${accentColor};" class="font-bold">${fmtHHMM(opt.estBoardMin)}</strong>
-                <span class="text-[var(--placeholder)]">→</span>
-                <strong class="font-bold text-[var(--foreground)]">${fmtHHMM(opt.estArriveMin)}</strong>
-              </span>
-            </div>`;
-        };
 
         const buildAlightWalkHtml = (lastLeg) => {
           if (!lastLeg || lastLeg.alightIdx === state.destLocIdx) return "";
@@ -3680,9 +3660,9 @@
               <span class="inline-flex items-center gap-1 whitespace-nowrap">${walkIconSvg}<span>Walk to</span><strong class="text-[13px] font-bold text-[var(--foreground)]">${escapeHtml(bShort)}</strong><span class="text-[var(--placeholder)]">·</span><span>get on</span>${renderBusBadge(leg, 0, false)}</span>
               ${alightWalkHtml}
             </div>`;
-          rightHtml = leg.hasDeparture
-            ? buildTimeAnchor(zColor)
-            : `<span class="text-[11px] font-semibold text-amber-700 whitespace-nowrap shrink-0">No more buses</span>`;
+          rightHtml = !leg.hasDeparture
+            ? `<span class="text-[11px] font-semibold text-amber-700 whitespace-nowrap shrink-0">No more buses</span>`
+            : (ctx.friBreak ? `<span class="text-[11px] font-semibold text-amber-700 whitespace-nowrap shrink-0">Fri break</span>` : "");
         } else {
           const leg1 = opt.legs[0];
           const leg2 = opt.legs[1];
@@ -3700,9 +3680,9 @@
               <span class="inline-flex items-center gap-1 whitespace-nowrap"><span class="text-amber-600 font-bold">→</span><span>change at</span><strong class="text-[13px] font-bold text-[var(--foreground)]">${escapeHtml(tShort)}</strong><span class="text-[var(--placeholder)]">to</span>${renderBusBadge(leg2, 1, true)}</span>
               ${alightWalkHtml}
             </div>`;
-          rightHtml = leg1.hasDeparture
-            ? buildTimeAnchor(z1Color)
-            : `<span class="text-[11px] font-semibold text-amber-700 whitespace-nowrap shrink-0">No more buses</span>`;
+          rightHtml = !leg1.hasDeparture
+            ? `<span class="text-[11px] font-semibold text-amber-700 whitespace-nowrap shrink-0">No more buses</span>`
+            : (ctx.friBreak ? `<span class="text-[11px] font-semibold text-amber-700 whitespace-nowrap shrink-0">Fri break</span>` : "");
         }
 
         // Line 2: Soft-tinted Other routes footer with lightweight ghost-dot pills
