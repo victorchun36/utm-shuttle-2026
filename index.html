@@ -1,8 +1,23 @@
 <!DOCTYPE html>
+<!--
+  UTM Shuttle Bus · 2026/2027
+  Author: Victor Chun (https://github.com/victorchun36)
+  Repository: https://github.com/victorchun36/utm-shuttle-2026
+  Copyright (c) 2026 Victor Chun
+  License: MIT
+-->
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="author" content="Victor Chun" />
+  <meta name="copyright" content="Copyright (c) 2026 Victor Chun" />
+  <link rel="author" href="https://github.com/victorchun36" />
+  <meta name="theme-color" content="#9e1b52" />
+  <link rel="icon" href="favicon.ico" sizes="any" />
+  <link rel="icon" type="image/png" sizes="64x64" href="favicon.png" />
+  <link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png" />
+  <link rel="manifest" href="manifest.webmanifest" />
   <title>UTM Shuttle Bus · 2026/2027</title>
   <script src="https://www.gstatic.com/antigravity/web/dev/tailwindcss.min.js"></script>
   <style>
@@ -358,7 +373,7 @@
               <!-- 2b. Weekend Route Tracks (Sat–Sun) -->
               <g id="layer-routes-weekend" fill="none" stroke-linecap="round" stroke-linejoin="round" display="none">
                 <g data-zone="E_WKND" tabindex="0" role="button" aria-label="Toggle Route E" class="route-track cursor-pointer transition-opacity duration-200" style="display:none">
-                  <path d="M65.6 63.3L75.3 69.8L83.7 83.6L87.3 120.9L92.7 130.6L103.6 135.4L118.4 136.8L132.9 140.7L159.3 154.4L182.6 169.5L197 181.5L223.8 208.5L230 218.1L235 242.2L241.6 349.8L248 369.5L260.4 390L268.6 398.7L280 405.8L278.7 408.6L287.7 413.8L299.4 416.7L306.9 415.5L334.6 418.5L364.8 430.3L398.2 451.8L404.5 458.5L409.7 473L412.8 472.2L411.3 493.8L404.4 510.9L352.2 556.3L344.5 567.8L325.2 625.2L322.4 664.2L324 681L360.3 780.8L379.5 814.7L386 822L399.3 831.8L422 840L434.4 847.1L488.1 918.2L502.3 904.7L578.1 852.6L618.8 825.9L633.6 818.8L640.5 817.2L698 817.2L746.5 827.8L739.5 795L721.2 795L739.5 795L746.5 827.8L757.5 827.8L776.6 824.2L772.9 790.1L774 767.1L792.9 723.2L811.7 695.8L832.3 674.5L870 655.2L893.2 652.3L913.9 652.5L926.4 654.9L1005.8 677.2L1044.8 698.4L1069.8 721.8L1078.5 743.8L1080.8 760.3L1079.2 786.4L1074.8 797.4L1038.3 846.4L1024.9 870.2L1089.3 896.4L1113.6 910.5L1123.3 922.9L1131.3 945.6L1139.8 980.6L1178.2 963.4L1188.2 979.8L1178.2 963.4L1139.8 980.6L1157.7 1051.2L1170.4 1049.4L1180.3 1044L1260.4 993.6L1273.9 993.6L1300.5 1000.2L1307.1 980.8L1359 941.2L1363.7 936.3L1373.7 918.2L1418.7 935.8L1426.3 936.4L1429.2 934.8L1436.8 855.9L1437 832.9L1433.2 818.7L1437 832.9L1436.8 855.9L1440.6 855.9" stroke="#9333ea" stroke-width="6.3" />
+                  <path d="M65.6 63.3L75.3 69.8L83.7 83.6L87.3 120.9L92.7 130.6L103.6 135.4L118.4 136.8L132.9 140.7L159.3 154.4L182.6 169.5L197 181.5L223.8 208.5L230 218.1L235 242.2L241.6 349.8L248 369.5L260.4 390L268.6 398.7L280 405.8L278.7 408.6L287.7 413.8L299.4 416.7L306.9 415.5L334.6 418.5L364.8 430.3L398.2 451.8L404.5 458.5L409.7 473L412.8 472.2L411.3 493.8L404.4 510.9L352.2 556.3L344.5 567.8L325.2 625.2L322.4 664.2L324 681L360.3 780.8L379.5 814.7L386 822L399.3 831.8L422 840L434.4 847.1L488.1 918.2L502.3 904.7L578.1 852.6L618.8 825.9L633.6 818.8L640.5 817.2L698 817.2L746.5 827.8L739.5 795L721.2 795L739.5 795L746.5 827.8L757.5 827.8L776.6 824.2L772.9 790.1L774 767.1L792.9 723.2L811.7 695.8L832.3 674.5L870 655.2L893.2 652.3L913.9 652.5L926.4 654.9L1005.8 677.2L1044.8 698.4L1069.8 721.8L1078.5 743.8L1080.8 760.3L1079.2 786.4L1074.8 797.4L1038.3 846.4L1024.9 870.2L1089.3 896.4L1113.6 910.5L1123.3 922.9L1131.3 945.6L1139.8 980.6L1178.2 963.4L1188.2 979.8L1178.2 963.4L1139.8 980.6L1157.7 1051.2L1170.4 1049.4L1180.3 1044L1260.4 993.6L1273.9 993.6L1300.5 1000.2L1307.1 980.8L1359 941.2L1363.7 936.3L1373.7 918.2L1418.7 935.8L1426.3 936.4L1429.2 934.8L1436.8 855.9L1437 832.9L1433.2 818.7L1437 832.9L1436.8 855.9L1440.6 855.9" stroke="#321a64" stroke-width="6.3" />
                 </g>
               </g>
 
@@ -541,6 +556,11 @@
   </div>
 
   <script>
+    /*!
+     * UTM Shuttle Bus · 2026/2027
+     * Copyright (c) 2026 Victor Chun (https://github.com/victorchun36)
+     * Released under the MIT License
+     */
     (function () {
       "use strict";
 
@@ -602,7 +622,7 @@
       };
 
       const WEEKEND_ZONES = {
-        E_WKND: { label: "E", color: "#9333ea" }
+        E_WKND: { label: "E", color: "#321a64" }
       };
 
       const WEEKDAY_ROUTE_INFO = {
