@@ -1067,6 +1067,64 @@
         applyMapViewBox();
       }
 
+      // Mobile only: selecting a route auto-zooms the map so that route fills the view.
+      // Desktop (>=640px) never auto-zooms. Skipped when matchMedia is unavailable (MiniDOM tests).
+      let lastRouteFitKey = "";
+
+      function getRouteTrackBBox(zone) {
+        const track = utmMap.querySelector(`.route-track[data-zone="${zone}"]`);
+        if (!track) return null;
+        const path = track.querySelector("path");
+        const d = path ? path.getAttribute("d") || "" : "";
+        const nums = d.match(/-?\d+(?:\.\d+)?/g);
+        if (!nums || nums.length < 4) return null;
+        let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+        for (let i = 0; i + 1 < nums.length; i += 2) {
+          const x = parseFloat(nums[i]);
+          const y = parseFloat(nums[i + 1]);
+          if (x < minX) minX = x;
+          if (x > maxX) maxX = x;
+          if (y < minY) minY = y;
+          if (y > maxY) maxY = y;
+        }
+        if (!isFinite(minX)) return null;
+        return { minX, minY, maxX, maxY };
+      }
+
+      function resetMapViewToDefault() {
+        mapView.scale = 1;
+        mapView.x = 0;
+        mapView.y = 0;
+        applyMapViewBox();
+      }
+
+      function autoFitRouteOnMobile(ctx) {
+        if (typeof window.matchMedia !== "function") return;
+        if (!window.matchMedia("(max-width: 639px)").matches) return;
+        const key = state.zone === null ? "" : `${state.weekday}:${state.zone}`;
+        if (key === lastRouteFitKey) return;
+        lastRouteFitKey = key;
+        if (!key || !ctx.dayZones.includes(state.zone)) {
+          resetMapViewToDefault();
+          return;
+        }
+        const bbox = getRouteTrackBBox(state.zone);
+        if (!bbox) return;
+        const spanX = bbox.maxX - bbox.minX;
+        const spanY = bbox.maxY - bbox.minY;
+        const padX = Math.max(40, spanX * 0.08);
+        const padY = Math.max(40, spanY * 0.08);
+        const boxW = spanX + padX * 2;
+        const boxH = spanY + padY * 2;
+        const scale = Math.max(MAP_MIN_ZOOM, Math.min(MAP_MAX_ZOOM, Math.min(MAP_VIEWBOX_W / boxW, MAP_VIEWBOX_H / boxH)));
+        mapView.scale = scale;
+        mapView.w = MAP_VIEWBOX_W / scale;
+        mapView.h = MAP_VIEWBOX_H / scale;
+        mapView.x = (bbox.minX + bbox.maxX) / 2 - mapView.w / 2;
+        mapView.y = (bbox.minY + bbox.maxY) / 2 - mapView.h / 2;
+        applyMapViewBox();
+      }
+
       function renderPosterSlide(nextIndex) {
         const total = OFFICIAL_POSTERS.length;
         posterIdx = ((nextIndex % total) + total) % total;
@@ -1857,6 +1915,7 @@
         renderRouteBar(ctx);
         renderRouteInfo(ctx);
         renderMap(ctx);
+        autoFitRouteOnMobile(ctx);
         renderDayTimeControls();
         renderSchedule(ctx);
         updateDrawerPeek();
