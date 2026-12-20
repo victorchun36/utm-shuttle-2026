@@ -194,6 +194,12 @@
       white-space: nowrap;
       color: var(--foreground);
     }
+    .panel-heading {
+      font-size: 14px;
+      line-height: 1.375;
+      font-weight: 700;
+      color: var(--table-header);
+    }
 
     /* Bottom-sheet drawer (the maroon Routes bar is the handle) */
     #schedule-drawer {
@@ -3734,7 +3740,7 @@
         col.className = "flex flex-col gap-0.5 min-w-0";
 
         const titleEl = document.createElement("div");
-        titleEl.className = "font-bold text-[var(--table-header)] leading-snug";
+        titleEl.className = "panel-heading";
         titleEl.textContent = "Departure Time:";
 
         const rowA = createRouteNextRow();
@@ -3898,7 +3904,7 @@
         const key = `${state.zone}|${innerW}|${zColor}`;
         if (key === lastRouteInfoKey) return;
         lastRouteInfoKey = key;
-        routeInfo.innerHTML = `<div class="font-bold text-[var(--table-header)] leading-snug">Terminals &amp; Stops:</div>`
+        routeInfo.innerHTML = `<div class="panel-heading">Terminals &amp; Stops:</div>`
           + buildStopsStrip(info, zColor, innerW);
       }
 
