@@ -584,19 +584,47 @@
           <!-- Populated by JS -->
         </main>
 
-        <!-- Non-Operating Notice -->
+        <!-- Non-Operating Notice & Official Disclaimer -->
         <footer class="bg-[var(--card)] border border-[var(--border)] rounded-xl shadow-sm p-4 sm:p-5">
-          <div class="space-y-1.5 text-xs text-[var(--muted-foreground)]">
-            <div class="font-semibold text-[var(--primary)]">Bus does not operate on the following days and times</div>
-            <ul class="space-y-1 leading-relaxed">
-              <li>- Weekends (except route E)</li>
-              <li>- Every Friday, 12:40–14:00</li>
-              <li>- Public holidays &amp; special holidays</li>
-              <li>- Semester breaks</li>
-            </ul>
-            <div class="pt-2 flex items-center justify-between gap-2 flex-wrap">
-              <button id="poster-open-btn" type="button" class="text-[var(--primary)] font-semibold text-xs hover:underline focus:outline-none focus:ring-1 focus:ring-[var(--primary)] rounded">Official Schedule Reference</button>
-              <span class="text-[11px] font-medium text-[var(--muted-foreground)]/75">UTM Shuttle Bus · 2026/2027</span>
+          <div class="space-y-2.5 text-xs text-[var(--muted-foreground)]">
+            <div class="space-y-1.5">
+              <div class="font-semibold text-[var(--primary)]">Bus does not operate on the following days and times</div>
+              <ul class="space-y-1 leading-relaxed">
+                <li>- Weekends (except route E)</li>
+                <li>- Every Friday, 12:40–14:00</li>
+                <li>- Public holidays &amp; special holidays</li>
+                <li>- Semester breaks</li>
+              </ul>
+            </div>
+            <div class="pt-2.5 border-t border-[var(--border)]/70 space-y-2">
+              <p class="text-[11px] leading-relaxed text-[var(--muted-foreground)]">
+                <span class="font-semibold text-[var(--foreground)]/80">Disclaimer:</span> This is an independent, unofficial reference tool and is not affiliated with Universiti Teknologi Malaysia (UTM) or UTM Fleet. Schedules and routes are provided for convenience only and may change without prior notice. Always refer to the latest official UTM announcements and UTM Fleet publications as the authoritative standard.
+              </p>
+              <div class="flex items-center justify-between gap-x-4 gap-y-2 flex-wrap pt-0.5 text-[11px]">
+                <div class="flex items-center gap-x-3 gap-y-1 flex-wrap">
+                  <button id="poster-open-btn" type="button" class="font-semibold text-[var(--primary)] hover:underline focus:outline-none focus:ring-1 focus:ring-[var(--primary)] rounded cursor-pointer">Official Schedule Reference</button>
+                  <a href="https://dvcdev.utm.my/utm-fleet/" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-0.5 font-medium text-[var(--primary)] hover:underline">
+                    <span>UTM Fleet</span><span aria-hidden="true" class="text-[10px] leading-none">↗</span>
+                  </a>
+                  <a href="https://dvcdev.utm.my/utm-fleet/shuttle-time-table/" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-0.5 font-medium text-[var(--primary)] hover:underline">
+                    <span>UTM Timetable</span><span aria-hidden="true" class="text-[10px] leading-none">↗</span>
+                  </a>
+                  <a href="https://dvcdev.utm.my/utm-fleet/enquiries/" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-0.5 font-medium text-[var(--primary)] hover:underline">
+                    <span>Contact &amp; Enquiries</span><span aria-hidden="true" class="text-[10px] leading-none">↗</span>
+                  </a>
+                </div>
+                <div class="flex items-center gap-2.5 flex-wrap text-[var(--muted-foreground)]/80">
+                  <span id="view-count-wrap" class="hidden items-center gap-1 tabular-nums" title="Total views">
+                    <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" class="shrink-0" aria-hidden="true">
+                      <path d="M2 12s3.5-6.5 10-6.5S22 12 22 12s-3.5 6.5-10 6.5S2 12 2 12z"></path>
+                      <circle cx="12" cy="12" r="2.8"></circle>
+                    </svg>
+                    <span id="view-count-num"></span>
+                    <span>views</span>
+                  </span>
+                  <span class="font-medium text-[var(--muted-foreground)]/80">UTM Shuttle Bus · 2026/2027</span>
+                </div>
+              </div>
             </div>
           </div>
         </footer>
@@ -3186,7 +3214,7 @@
           return stop;
         }).join(" · ");
 
-        const rInfoBuses = ctx.activeBuses.filter((b) => b.zone === state.zone);
+        const zoneBusesAll = ctx.sec.buses.filter((b) => b.zone === state.zone);
         const activeOpt = getActiveTripOption();
         const activeLeg = activeOpt && activeOpt.legs && activeOpt.legs.length > 0
           ? (activeOpt.legs[state.focusedLegIdx] || activeOpt.legs[0])
@@ -3194,30 +3222,70 @@
         const highlightSide = activeLeg && activeLeg.zone === state.zone ? activeLeg.side : null;
 
         let nextBodyHtml = "";
-        if (rInfoBuses.length > 0 && info.terminals && info.terminals.length === 2) {
+        if (zoneBusesAll.length > 0 && info.terminals && info.terminals.length === 2) {
           const [rTermA, rTermB] = info.terminals;
           const rDirA = `${rTermA} → ${rTermB}`;
           const rDirB = `${rTermB} → ${rTermA}`;
-          const rModel = buildScheduleModel(rInfoBuses, rTermA, rDirA, rDirB);
-          const rNextLine = (label, min, side) => {
+          const isFriday = state.weekday === 5;
+          const nowMin = ctx.timeMin;
+          const dirWin = {
+            a: { lastMin: null, nextMin: null, lastNight: false, nextNight: false, label: rDirA },
+            b: { lastMin: null, nextMin: null, lastNight: false, nextNight: false, label: rDirB }
+          };
+          for (const bus of zoneBusesAll) {
+            for (const block of bus.blocks) {
+              const isNight = Boolean(block.meta && block.meta.nightOnly);
+              for (const side of ["a", "b"]) {
+                const slot = dirWin[side];
+                for (const raw of (block[side] || [])) {
+                  if (isFriday && raw.endsWith("*")) continue;
+                  const m = toMin(raw);
+                  if (m < nowMin) {
+                    if (slot.lastMin === null || m > slot.lastMin) {
+                      slot.lastMin = m;
+                      slot.lastNight = isNight;
+                    }
+                  } else {
+                    if (slot.nextMin === null || m < slot.nextMin) {
+                      slot.nextMin = m;
+                      slot.nextNight = isNight;
+                    }
+                  }
+                }
+              }
+            }
+          }
+          dirWin.a.label = (dirWin.a.nextMin !== null ? dirWin.a.nextNight : dirWin.a.lastNight) ? `${rTermA} → CP` : rDirA;
+          dirWin.b.label = (dirWin.b.nextMin !== null ? dirWin.b.nextNight : dirWin.b.lastNight) ? `CP → ${rTermA}` : rDirB;
+
+          const rNextLine = (slot, side) => {
             const isMatch = highlightSide === side;
             const isOther = highlightSide !== null && highlightSide !== side;
             const rowCls = isMatch
-              ? "leading-snug rounded-md bg-[var(--content)] px-1.5 py-0.5 -ml-1.5 w-fit inline-flex items-baseline gap-x-1.5 gap-y-0.5 flex-wrap"
-              : (isOther ? "leading-snug opacity-45 inline-flex items-baseline gap-x-1.5 gap-y-0.5 flex-wrap" : "leading-snug inline-flex items-baseline gap-x-1.5 gap-y-0.5 flex-wrap");
-            const timeEl = min !== null
-              ? `<strong style="color:${zColor};" class="text-[15px] font-extrabold font-mono tabular-nums leading-none whitespace-nowrap">${fmtHHMM(min)}</strong><span class="text-[11px] font-semibold text-[var(--muted-foreground)] whitespace-nowrap">· ${formatCountdown(min - ctx.timeMin)}</span>`
-              : `<strong class="text-[15px] font-extrabold leading-none text-[var(--muted-foreground)]">—</strong>`;
-            return `<div class="${rowCls}"><span style="color:${zColor};" class="font-semibold">${label}</span>${timeEl}</div>`;
+              ? "leading-snug rounded-md bg-[var(--content)] px-1.5 py-0.5 -ml-1.5 w-fit inline-flex items-baseline gap-x-2 gap-y-0.5 flex-wrap tabular-nums"
+              : (isOther ? "leading-snug opacity-45 inline-flex items-baseline gap-x-2 gap-y-0.5 flex-wrap tabular-nums" : "leading-snug inline-flex items-baseline gap-x-2 gap-y-0.5 flex-wrap tabular-nums");
+            const parts = [];
+            if (slot.lastMin !== null) {
+              parts.push(`<span class="text-[var(--muted-foreground)] whitespace-nowrap">Last <strong class="font-bold text-[var(--foreground)]/85">${formatCompactAgo(nowMin - slot.lastMin)}</strong></span>`);
+            }
+            if (slot.nextMin !== null) {
+              parts.push(`<span class="text-[var(--muted-foreground)] whitespace-nowrap">Next <strong style="color:${zColor};" class="font-bold">${formatCompactIn(slot.nextMin - nowMin)}</strong></span>`);
+            } else if (slot.lastMin !== null) {
+              parts.push(`<span class="font-semibold text-amber-700 whitespace-nowrap">No more today</span>`);
+            }
+            const timeEl = parts.length > 0
+              ? `<span class="inline-flex items-baseline gap-x-1.5 flex-wrap">${parts.join(`<span class="text-[var(--placeholder)]" aria-hidden="true">·</span>`)}</span>`
+              : `<strong class="font-extrabold leading-none text-[var(--muted-foreground)]">—</strong>`;
+            return `<div class="${rowCls}"><span style="color:${zColor};" class="font-semibold whitespace-nowrap">${slot.label}</span>${timeEl}</div>`;
           };
-          nextBodyHtml = `${rNextLine(rModel.labelNextA, rModel.minA, "a")}${rNextLine(rModel.labelNextB, rModel.minB, "b")}`;
+          nextBodyHtml = `${rNextLine(dirWin.a, "a")}${rNextLine(dirWin.b, "b")}`;
         } else {
           const emptyMsg = !ctx.dayZones.includes(state.zone)
             ? `No service on ${WEEKDAY_FULL[state.weekday]}`
             : "No more departures today";
           nextBodyHtml = `<div class="leading-snug text-[var(--muted-foreground)]">${emptyMsg}</div>`;
         }
-        const nextLineHtml = `<div class="flex items-center gap-3"><img src="${UTM_BUS_GRAPHIC}" alt="UTM Shuttle Bus" draggable="false" class="h-12 sm:h-14 w-auto object-contain shrink-0 select-none pointer-events-none" /><div class="flex flex-col gap-0.5 min-w-0"><div class="font-bold text-[var(--table-header)] leading-snug">Next Departure:</div>${nextBodyHtml}</div></div>`;
+        const nextLineHtml = `<div class="flex items-center gap-3"><img src="${UTM_BUS_GRAPHIC}" alt="UTM Shuttle Bus" draggable="false" class="h-12 sm:h-14 w-auto object-contain shrink-0 select-none pointer-events-none" /><div class="flex flex-col gap-0.5 min-w-0"><div class="font-bold text-[var(--table-header)] leading-snug">Departure Time:</div>${nextBodyHtml}</div></div>`;
 
         routeInfo.innerHTML = `
           <div class="font-bold text-[var(--table-header)] leading-snug">Terminals &amp; Stops:</div>
@@ -4853,10 +4921,50 @@
       // =========================================================================
       // 9. Bootstrap
       // =========================================================================
+      function initViewCounter() {
+        const wrap = document.getElementById("view-count-wrap");
+        const numEl = document.getElementById("view-count-num");
+        if (!wrap || !numEl) return;
+
+        const VIEW_COUNT_URL = "https://victorchun36.github.io/utm-shuttle-2026/";
+        const CACHE_KEY = "utm_shuttle_2026_views";
+
+        const showCount = (val) => {
+          const n = Number(val);
+          if (!Number.isFinite(n) || n <= 0) return;
+          numEl.textContent = n.toLocaleString();
+          wrap.classList.remove("hidden");
+          wrap.classList.add("inline-flex");
+        };
+
+        try {
+          const cached = localStorage.getItem(CACHE_KEY);
+          if (cached) showCount(cached);
+        } catch (_) {}
+
+        if (typeof fetch !== "function") return;
+        fetch("https://events.vercount.one/api/v2/log", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ url: VIEW_COUNT_URL })
+        })
+          .then((res) => (res.ok ? res.json() : null))
+          .then((payload) => {
+            const d = payload && payload.data;
+            const count = d && (typeof d.page_pv === "number" ? d.page_pv : d.site_pv);
+            if (typeof count === "number" && count > 0) {
+              showCount(count);
+              try { localStorage.setItem(CACHE_KEY, String(count)); } catch (_) {}
+            }
+          })
+          .catch(() => {});
+      }
+
       applyMapViewBox();
       bindEvents();
       render();
       startGeolocation(false);
+      initViewCounter();
     })();
   </script>
 </body>
