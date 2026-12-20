@@ -288,6 +288,124 @@
     #map-locate-btn.is-locating svg {
       animation: locate-pulse 1.1s ease-in-out infinite;
     }
+    /* Give Feedback Trigger Button & Compact Feedback Modal */
+    .feedback-open-btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      padding: 8px 16px;
+      border-radius: 9999px;
+      border: 1px solid var(--border);
+      background-color: var(--card);
+      color: var(--primary);
+      font-size: 12px;
+      font-weight: 600;
+      box-shadow: 0 1px 2px rgba(17, 24, 39, 0.05);
+      cursor: pointer;
+      transition: border-color 0.16s ease, background-color 0.16s ease, transform 0.12s ease;
+    }
+    .feedback-open-btn:hover {
+      border-color: var(--primary);
+      background-color: #ffffff;
+    }
+    .feedback-open-btn:active {
+      transform: scale(0.97);
+    }
+    #feedback-modal.is-thanks {
+      background-color: rgba(17, 24, 39, 0.22) !important;
+    }
+    #feedback-modal-panel {
+      max-width: 320px;
+    }
+    #feedback-modal-panel.is-thanks {
+      width: auto;
+      max-width: none;
+      border-radius: 9999px;
+    }
+    #feedback-modal-body {
+      padding: 14px 16px;
+    }
+    #feedback-modal-panel.is-thanks #feedback-modal-body {
+      padding: 9px 16px;
+    }
+    .feedback-thumb-btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 34px;
+      height: 32px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background-color: var(--content);
+      color: var(--muted-foreground);
+      cursor: pointer;
+      transition: background-color 0.16s ease, border-color 0.16s ease, color 0.16s ease, transform 0.12s ease;
+    }
+    .feedback-thumb-btn:hover {
+      border-color: rgba(17, 24, 39, 0.22);
+      color: var(--foreground);
+      background-color: var(--card);
+    }
+    .feedback-thumb-btn:active {
+      transform: scale(0.96);
+    }
+    .feedback-thumb-btn.is-active-up {
+      background-color: rgba(21, 128, 61, 0.12);
+      border-color: #15803d;
+      color: #15803d;
+    }
+    .feedback-thumb-btn.is-active-down {
+      background-color: rgba(158, 27, 82, 0.11);
+      border-color: var(--primary);
+      color: var(--primary);
+    }
+    #feedback-text {
+      width: 100%;
+      height: 76px;
+      padding: 9px 11px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background-color: var(--content);
+      color: var(--foreground);
+      font-size: 13px;
+      line-height: 1.45;
+      resize: none;
+      transition: border-color 0.15s ease, background-color 0.15s ease, box-shadow 0.15s ease;
+    }
+    #feedback-text::placeholder {
+      color: var(--placeholder);
+    }
+    #feedback-text:focus {
+      outline: none;
+      background-color: var(--card);
+      border-color: var(--primary);
+      box-shadow: 0 0 0 2px rgba(158, 27, 82, 0.2);
+    }
+    #feedback-send-btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      padding: 7px 14px;
+      border-radius: 8px;
+      background-color: var(--primary);
+      color: var(--primary-foreground);
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: opacity 0.15s ease, transform 0.12s ease;
+    }
+    #feedback-send-btn:hover:not(:disabled) {
+      opacity: 0.92;
+    }
+    #feedback-send-btn:active:not(:disabled) {
+      transform: scale(0.97);
+    }
+    #feedback-send-btn:disabled {
+      opacity: 0.55;
+      cursor: not-allowed;
+    }
     @media (hover: none) and (pointer: coarse), (max-width: 639px) {
       #map-zoom-controls {
         display: none;
@@ -328,6 +446,9 @@
       /* 16px on the text input stops iOS Safari from auto-zooming the page on focus */
       #loc-search {
         height: 44px;
+        font-size: 16px;
+      }
+      #feedback-text {
         font-size: 16px;
       }
     }
@@ -546,8 +667,8 @@
     <!-- BOTTOM: Bottom-sheet drawer — the maroon Routes bar is the handle -->
     <div id="schedule-drawer" class="fixed inset-x-0 top-2 bottom-0 z-40 flex flex-col overflow-hidden rounded-t-2xl bg-[var(--background)] shadow-[0_-10px_30px_rgba(0,0,0,0.18)]" style="transform: translateY(calc(100% - 52px));">
       <div id="routes-block" class="shrink-0 bg-[var(--card)] border border-b-0 border-[var(--border)] rounded-t-2xl overflow-hidden">
-        <div id="drawer-handle" class="bg-[var(--table-header)] text-[var(--primary-foreground)] cursor-grab select-none" role="button" aria-expanded="false" aria-controls="drawer-content">
-          <div id="routes-grip-row" class="flex flex-col items-center justify-center gap-1 pt-2.5 pb-1.5 touch-none">
+        <div id="drawer-handle" class="bg-[var(--table-header)] text-[var(--primary-foreground)] cursor-grab select-none">
+          <div id="routes-grip-row" role="button" tabindex="0" aria-expanded="false" aria-controls="drawer-content" class="flex flex-col items-center justify-center gap-1 pt-2.5 pb-1.5 touch-none">
             <span id="routes-bar-grip" aria-hidden="true" class="w-9 h-[3px] rounded-full bg-white/70"></span>
             <span id="drawer-cue" class="inline-flex items-center gap-1 text-[10px] font-medium tracking-wide text-white/75 leading-none">
               <svg id="drawer-cue-arrow" width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" class="transition-transform duration-200" aria-hidden="true"><polyline points="18 15 12 9 6 15"></polyline></svg>
@@ -620,6 +741,16 @@
             </div>
           </div>
         </footer>
+
+        <!-- Give Feedback Trigger -->
+        <div class="flex justify-center pt-0.5 pb-3">
+          <button id="feedback-open-btn" type="button" aria-haspopup="dialog" aria-controls="feedback-modal" class="feedback-open-btn">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"></path>
+            </svg>
+            <span>Give Feedback</span>
+          </button>
+        </div>
       </div>
     </div>
 
@@ -642,9 +773,49 @@
       </div>
       <div class="px-4 py-2.5 bg-[var(--content)] border-t border-[var(--border)] flex items-center justify-center shrink-0">
         <div id="poster-dots" class="flex items-center gap-2" role="tablist" aria-label="Official schedule posters">
-          <button type="button" data-poster-idx="0" aria-label="Mon · Wed · Fri" class="poster-dot w-2.5 h-2.5 rounded-full transition"></button>
-          <button type="button" data-poster-idx="1" aria-label="Tue · Thu" class="poster-dot w-2.5 h-2.5 rounded-full transition"></button>
-          <button type="button" data-poster-idx="2" aria-label="Sat · Sun" class="poster-dot w-2.5 h-2.5 rounded-full transition"></button>
+          <button type="button" role="tab" data-poster-idx="0" aria-label="Mon · Wed · Fri" class="poster-dot w-2.5 h-2.5 rounded-full transition"></button>
+          <button type="button" role="tab" data-poster-idx="1" aria-label="Tue · Thu" class="poster-dot w-2.5 h-2.5 rounded-full transition"></button>
+          <button type="button" role="tab" data-poster-idx="2" aria-label="Sat · Sun" class="poster-dot w-2.5 h-2.5 rounded-full transition"></button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Compact Give Feedback Modal -->
+  <div id="feedback-modal" role="dialog" aria-modal="true" aria-labelledby="feedback-modal-title" style="background-color: rgba(17, 24, 39, 0.72);" class="hidden fixed inset-0 z-50 p-3 sm:p-6 flex items-center justify-center">
+    <div id="feedback-modal-panel" class="bg-[var(--card)] border border-[var(--border)] rounded-xl shadow-lg w-full flex flex-col overflow-hidden">
+      <div id="feedback-modal-body">
+        <form id="feedback-form" class="space-y-2.5" novalidate>
+          <div class="flex items-center justify-between gap-3">
+            <div id="feedback-modal-title" class="text-xs font-semibold text-[var(--foreground)]">Was this helpful?</div>
+            <div class="flex items-center gap-1.5 shrink-0" role="group" aria-label="Was this helpful?">
+              <button id="feedback-up" type="button" data-feedback-vote="up" title="Helpful" aria-label="Thumbs up (Helpful)" aria-pressed="false" class="feedback-thumb-btn">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M7 10v12"></path>
+                  <path d="M15 5.88 14 10h5.83a2 2 0 0 1 1.92 2.56l-2.33 8A2 2 0 0 1 17.5 22H4a2 2 0 0 1-2-2v-8a2 2 0 0 1 2-2h2.76a2 2 0 0 0 1.79-1.11L12 2a3.13 3.13 0 0 1 3 3.88Z"></path>
+                </svg>
+              </button>
+              <button id="feedback-down" type="button" data-feedback-vote="down" title="Needs improvement" aria-label="Thumbs down (Needs improvement)" aria-pressed="false" class="feedback-thumb-btn">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M17 14V2"></path>
+                  <path d="M9 18.12 10 14H4.17a2 2 0 0 1-1.92-2.56l2.33-8A2 2 0 0 1 6.5 2H20a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2h-2.76a2 2 0 0 0-1.79 1.11L12 22a3.13 3.13 0 0 1-3-3.88Z"></path>
+                </svg>
+              </button>
+            </div>
+          </div>
+          <label for="feedback-text" class="hidden">Feedback (optional)</label>
+          <textarea id="feedback-text" rows="3" placeholder="Tell us what worked or what can be improved! (optional)"></textarea>
+          <div class="flex items-center justify-between gap-2">
+            <span id="feedback-status" role="status" aria-live="polite" class="text-[11px] text-[var(--muted-foreground)] min-w-0 flex-1"></span>
+            <button id="feedback-send-btn" type="submit" class="shrink-0" disabled>Send</button>
+          </div>
+        </form>
+
+        <div id="feedback-thanks" class="hidden items-center justify-center gap-1.5 text-xs text-emerald-700 font-semibold whitespace-nowrap">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" class="shrink-0" aria-hidden="true">
+            <polyline points="20 6 9 17 4 12"></polyline>
+          </svg>
+          <span>Thanks for your feedback!</span>
         </div>
       </div>
     </div>
@@ -685,6 +856,8 @@
       };
       // Posters are separate WebP files (previously ~1.4 MB of inline base64). They load only when the
       // poster modal is opened; the neighbouring slide is prefetched right after.
+      // Google Apps Script Web App URL (see README.md → Feedback -> Google Sheets)
+      const FEEDBACK_ENDPOINT = "https://script.google.com/macros/s/AKfycbwveq6qsv1z8np_0rYB4vQMwGmWSdxvwmcByAWzUgpqUuOs5TeDhRb6cvTsQOgsOi7R/exec";
       const OFFICIAL_POSTERS = [
         { dayId: "mwf", title: "Mon · Wed · Fri", alt: "UTM Official Campus Shuttle Bus Schedule 2026 - Monday, Wednesday and Friday", src: "assets/poster-mwf.webp" },
         { dayId: "tt", title: "Tue · Thu", alt: "UTM Official Campus Shuttle Bus Schedule 2026 - Tuesday and Thursday", src: "assets/poster-tt.webp" },
@@ -2024,6 +2197,7 @@
       const scheduleDrawer = document.getElementById("schedule-drawer");
       const routesBlock = document.getElementById("routes-block");
       const drawerHandle = document.getElementById("drawer-handle");
+      const routesGripRow = document.getElementById("routes-grip-row");
       const drawerCueArrow = document.getElementById("drawer-cue-arrow");
       const drawerCueText = document.getElementById("drawer-cue-text");
       const routesBarRow = document.getElementById("routes-bar-row");
@@ -2886,7 +3060,8 @@
       }
 
       function openPosterModal() {
-        renderPosterSlide(0);
+        const todayIdx = OFFICIAL_POSTERS.findIndex((p) => p.dayId === currentDayId());
+        renderPosterSlide(todayIdx >= 0 ? todayIdx : 0);
         posterModal.classList.remove("hidden");
       }
 
@@ -3240,7 +3415,7 @@
 
       function renderSuggestions(query) {
         const q = normalizeSearchText(query);
-        locClear.classList.toggle("hidden", !q.length);
+        locClear.classList.toggle("hidden", !locSearch.value.trim().length && state.destLocIdx === null);
         const ctx = getContextSnapshot();
 
         const tokens = q ? q.split(" ").filter(Boolean) : [];
@@ -3759,7 +3934,7 @@
         if (drawerOpen) drawerHintPlayed = true;
         if (!scheduleDrawer) return;
         scheduleDrawer.classList.toggle("is-open", drawerOpen);
-        if (drawerHandle) drawerHandle.setAttribute("aria-expanded", String(drawerOpen));
+        if (routesGripRow) routesGripRow.setAttribute("aria-expanded", String(drawerOpen));
         if (drawerCueArrow) drawerCueArrow.style.transform = drawerOpen ? "rotate(180deg)" : "";
         if (drawerCueText) drawerCueText.textContent = drawerOpen ? "Hide timetable" : "Pull up for timetable";
         if (document.body && document.body.style) {
@@ -5160,6 +5335,14 @@
           });
         });
 
+        if (routesGripRow) {
+          routesGripRow.addEventListener("keydown", (e) => {
+            if (e.key !== "Enter" && e.key !== " ") return;
+            e.preventDefault();
+            setDrawerOpen(!drawerOpen);
+          });
+        }
+
         window.addEventListener("resize", () => {
           invalidateMapMetrics();
           syncLayoutAndAutoFit(true);
@@ -5412,9 +5595,11 @@
 
         // Location Search & Suggestions Dropdown (delegated)
         locDropdown.addEventListener("mousedown", (e) => {
+          if (e.target.closest(".loc-opt")) e.preventDefault();
+        });
+        locDropdown.addEventListener("click", (e) => {
           const btn = e.target.closest(".loc-opt");
           if (!btn) return;
-          e.preventDefault();
           selectLocation(searchMatches[Number(btn.dataset.locIdx)]);
         });
 
@@ -5606,11 +5791,161 @@
           .catch(() => {});
       }
 
+      function initFeedbackWidget() {
+        const openBtn = document.getElementById("feedback-open-btn");
+        const modalEl = document.getElementById("feedback-modal");
+        const panelEl = document.getElementById("feedback-modal-panel");
+        const upBtn = document.getElementById("feedback-up");
+        const downBtn = document.getElementById("feedback-down");
+        const formEl = document.getElementById("feedback-form");
+        const feedbackText = document.getElementById("feedback-text");
+        const sendBtn = document.getElementById("feedback-send-btn");
+        const statusEl = document.getElementById("feedback-status");
+        const thanksEl = document.getElementById("feedback-thanks");
+        if (!openBtn || !modalEl || !panelEl || !upBtn || !downBtn || !formEl || !sendBtn || !statusEl || !thanksEl) return;
+
+        let selectedVote = null; // "up" | "down" | null
+        let isSending = false;
+        let autoCloseTimer = 0;
+
+        const clearAutoClose = () => {
+          if (autoCloseTimer) {
+            clearTimeout(autoCloseTimer);
+            autoCloseTimer = 0;
+          }
+        };
+
+        const clearStatus = () => {
+          statusEl.textContent = "";
+          statusEl.style.color = "";
+        };
+
+        const syncVoteButtons = () => {
+          const isUp = selectedVote === "up";
+          const isDown = selectedVote === "down";
+          upBtn.setAttribute("aria-pressed", String(isUp));
+          downBtn.setAttribute("aria-pressed", String(isDown));
+          upBtn.classList.toggle("is-active-up", isUp);
+          downBtn.classList.toggle("is-active-down", isDown);
+          sendBtn.disabled = isSending || selectedVote === null;
+        };
+
+        const resetWidget = () => {
+          clearAutoClose();
+          selectedVote = null;
+          isSending = false;
+          if (feedbackText) feedbackText.value = "";
+          clearStatus();
+          syncVoteButtons();
+          sendBtn.textContent = "Send";
+          modalEl.classList.remove("is-thanks");
+          panelEl.classList.remove("is-thanks");
+          thanksEl.classList.remove("flex");
+          thanksEl.classList.add("hidden");
+          formEl.classList.remove("hidden");
+        };
+
+        const openModal = () => {
+          clearAutoClose();
+          if (!thanksEl.classList.contains("hidden")) {
+            resetWidget();
+          }
+          modalEl.classList.remove("hidden");
+        };
+
+        const closeModal = () => {
+          if (isSending) return;
+          clearAutoClose();
+          modalEl.classList.add("hidden");
+          if (!thanksEl.classList.contains("hidden")) {
+            resetWidget();
+          }
+        };
+
+        const setVote = (nextVote) => {
+          if (isSending) return;
+          selectedVote = selectedVote === nextVote ? null : nextVote;
+          syncVoteButtons();
+          clearStatus();
+        };
+
+        openBtn.addEventListener("click", openModal);
+        modalEl.addEventListener("click", (e) => {
+          if (e.target === modalEl || modalEl.classList.contains("is-thanks")) closeModal();
+        });
+        document.addEventListener("keydown", (e) => {
+          if (e.key === "Escape" && !modalEl.classList.contains("hidden")) {
+            closeModal();
+          }
+        });
+        upBtn.addEventListener("click", () => setVote("up"));
+        downBtn.addEventListener("click", () => setVote("down"));
+
+        formEl.addEventListener("submit", async (e) => {
+          e.preventDefault();
+          if (!selectedVote || isSending) return;
+          if (!FEEDBACK_ENDPOINT) {
+            statusEl.textContent = "Feedback sheet URL not configured yet (set FEEDBACK_ENDPOINT in index.html).";
+            statusEl.style.color = "var(--error)";
+            return;
+          }
+
+          isSending = true;
+          sendBtn.disabled = true;
+          sendBtn.textContent = "Sending…";
+          clearStatus();
+
+          const payload = {
+            vote: selectedVote,
+            comment: feedbackText ? feedbackText.value : "",
+            route: state.zone || "",
+            mode: currentMode(),
+            dest: state.destLocIdx !== null && LOCATIONS[state.destLocIdx] ? LOCATIONS[state.destLocIdx].name : "",
+            viewport: `${window.innerWidth}x${window.innerHeight}`,
+            pageUrl: typeof location !== "undefined" ? location.href : ""
+          };
+
+          try {
+            const res = await fetch(FEEDBACK_ENDPOINT, {
+              method: "POST",
+              headers: { "Content-Type": "text/plain;charset=utf-8" },
+              body: JSON.stringify(payload)
+            });
+            if (!res.ok) throw new Error(`HTTP ${res.status}`);
+            const parsed = await res.json();
+            if (!parsed || parsed.ok !== true) throw new Error((parsed && parsed.error) || "Submit failed");
+
+            if (feedbackText) feedbackText.value = "";
+            selectedVote = null;
+            syncVoteButtons();
+            formEl.classList.add("hidden");
+            modalEl.classList.add("is-thanks");
+            panelEl.classList.add("is-thanks");
+            thanksEl.classList.remove("hidden");
+            thanksEl.classList.add("flex");
+            clearAutoClose();
+            autoCloseTimer = setTimeout(() => {
+              closeModal();
+            }, 3000);
+          } catch (_) {
+            statusEl.textContent = "Couldn't send right now — please try again.";
+            statusEl.style.color = "var(--error)";
+          } finally {
+            isSending = false;
+            sendBtn.textContent = "Send";
+            syncVoteButtons();
+          }
+        });
+
+        syncVoteButtons();
+      }
+
       applyMapViewBox();
       bindEvents();
       render();
       startGeolocation(false);
       initViewCounter();
+      initFeedbackWidget();
       if (basemapCampus && typeof basemapCampus.decode === "function") {
         basemapCampus.decode().catch(() => {});
       }
