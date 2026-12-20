@@ -271,6 +271,11 @@
     }
     #loc-dropdown {
       max-height: min(360px, max(160px, calc(100dvh - var(--drawer-peek, 140px) - 88px)));
+      contain: layout style;
+    }
+    #loc-dropdown .loc-opt {
+      content-visibility: auto;
+      contain-intrinsic-size: auto 56px;
     }
     #map-zoom-controls {
       display: flex;
@@ -505,7 +510,7 @@
             <line x1="20" y1="20" x2="16.4" y2="16.4"></line>
           </svg>
           <input id="loc-search" type="text" autocomplete="off" aria-label="Where to?" placeholder="Where to? Library, N28, KTDI…" class="apple-glass w-full h-11 rounded-full pl-10 pr-10 text-[15px] sm:text-sm font-medium text-[var(--foreground)] placeholder:text-[var(--muted-foreground)]/75 focus:outline-none focus:ring-2 focus:ring-[var(--primary)]/45 transition" />
-          <button id="loc-clear" type="button" aria-label="Clear destination" class="hidden absolute right-2.5 top-1/2 -translate-y-1/2 z-10 w-6 h-6 rounded-full bg-black/[0.08] hover:bg-black/[0.15] flex items-center justify-center text-[11px] font-bold text-[var(--muted-foreground)] transition">✕</button>
+          <button id="loc-clear" type="button" aria-label="Clear destination" class="hidden absolute right-2.5 top-1/2 -translate-y-1/2 z-10 w-6 h-6 rounded-full bg-black/[0.08] hover:bg-black/[0.15] flex items-center justify-center text-[11px] font-bold text-[var(--muted-foreground)] transition"><svg width="10" height="10" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M2.5 2.5l7 7M9.5 2.5l-7 7"/></svg></button>
           <div id="loc-dropdown" class="hidden absolute inset-x-0 top-full mt-2 z-40 apple-glass-strong rounded-2xl overflow-hidden overflow-y-auto"></div>
         </div>
 
@@ -3156,7 +3161,7 @@
         layerPing.appendChild(ring);
         layerPing.appendChild(core);
 
-        if (state.destLocIdx === null || !getActiveTripOption()) {
+        if (!pendingMapFit && (state.destLocIdx === null || !getActiveTripOption())) {
           centerMapOnSvgPoint(loc.x, loc.y);
         }
 
@@ -3268,14 +3273,34 @@
 
       function refreshNowIfNeeded() {
         const nowInfo = getNowInfo();
-        if (nowInfo.weekday !== state.weekday || nowInfo.timeMin !== state.timeMin) {
+        if (nowInfo.weekday !== state.weekday) {
           state.weekday = nowInfo.weekday;
           state.timeMin = nowInfo.timeMin;
           if (state.destLocIdx !== null && geo.status === "ready") {
             recomputeActiveTrip(false);
           }
           render();
+          return;
         }
+        if (nowInfo.timeMin === state.timeMin) return;
+
+        state.timeMin = nowInfo.timeMin;
+        const prevOpt = getActiveTripOption();
+        const prevOptKey = prevOpt ? prevOpt.key : null;
+        const prevZone = state.zone;
+        if (state.destLocIdx !== null && geo.status === "ready") {
+          recomputeActiveTrip(false);
+        }
+        const nextOpt = getActiveTripOption();
+        const nextOptKey = nextOpt ? nextOpt.key : null;
+        if (nextOptKey !== prevOptKey || state.zone !== prevZone) {
+          render();
+          return;
+        }
+        const ctx = getContextSnapshot();
+        renderRouteInfo(ctx);
+        renderRoutePlannerCard(ctx);
+        renderSchedule(ctx);
       }
 
       // =========================================================================
@@ -3308,20 +3333,212 @@
         }
       }
 
+      let lastRouteBarMode = "";
+      const routeBarButtons = new Map();
+      const ROUTE_BTN_INACTIVE_CLASSES = [
+        "bg-[var(--card)]",
+        "text-[var(--foreground)]",
+        "border-[var(--border)]",
+        "hover:opacity-90"
+      ];
+
       function renderRouteBar(ctx) {
         const zones = ctx.modeCfg.zones;
-        routeBar.innerHTML = Object.keys(zones).map((z) => {
+        if (ctx.mode !== lastRouteBarMode || routeBarButtons.size === 0) {
+          lastRouteBarMode = ctx.mode;
+          routeBarButtons.clear();
+          routeBar.textContent = "";
+          const frag = document.createDocumentFragment();
+          for (const z of Object.keys(zones)) {
+            const btn = document.createElement("button");
+            btn.type = "button";
+            btn.dataset.zone = z;
+            btn.className = "px-3 py-1 rounded-md text-xs font-semibold border transition shrink-0";
+            btn.textContent = zones[z].label;
+            routeBarButtons.set(z, btn);
+            frag.appendChild(btn);
+          }
+          routeBar.appendChild(frag);
+        }
+        for (const [z, btn] of routeBarButtons) {
           const active = state.zone === z;
-          const label = zones[z].label;
-          const zColor = zones[z].color;
-          const style = active
-            ? `background-color:${zColor};border-color:#ffffff;color:#ffffff;`
-            : "";
-          const cls = !active
-            ? "bg-[var(--card)] text-[var(--foreground)] border-[var(--border)] hover:opacity-90"
-            : "";
-          return `<button data-zone="${z}" type="button" aria-pressed="${active}" style="${style}" class="px-3 py-1 rounded-md text-xs font-semibold border transition shrink-0 ${cls}">${label}</button>`;
-        }).join("");
+          const zColor = zones[z] ? zones[z].color : "";
+          btn.setAttribute("aria-pressed", String(active));
+          if (active) {
+            btn.style.backgroundColor = zColor;
+            btn.style.borderColor = "#ffffff";
+            btn.style.color = "#ffffff";
+            btn.classList.remove(...ROUTE_BTN_INACTIVE_CLASSES);
+          } else {
+            btn.style.backgroundColor = "";
+            btn.style.borderColor = "";
+            btn.style.color = "";
+            btn.classList.add(...ROUTE_BTN_INACTIVE_CLASSES);
+          }
+        }
+      }
+
+      let lastRouteInfoKey = "";
+      let routeNextUi = null;
+
+      function createRouteNextRow() {
+        const rowEl = document.createElement("div");
+        const labelEl = document.createElement("span");
+        labelEl.className = "font-semibold whitespace-nowrap";
+
+        const timeWrapEl = document.createElement("span");
+        timeWrapEl.className = "inline-flex items-baseline gap-x-1.5 flex-wrap";
+
+        const lastWrap = document.createElement("span");
+        lastWrap.className = "text-[var(--muted-foreground)] whitespace-nowrap";
+        const lastPrefix = document.createTextNode("");
+        const lastVal = document.createElement("strong");
+        lastVal.className = "font-bold";
+        lastWrap.appendChild(lastPrefix);
+        lastWrap.appendChild(lastVal);
+
+        const dotEl = document.createElement("span");
+        dotEl.className = "text-[var(--placeholder)]";
+        dotEl.setAttribute("aria-hidden", "true");
+
+        const nextWrap = document.createElement("span");
+        nextWrap.className = "text-[var(--muted-foreground)] whitespace-nowrap";
+        const nextPrefix = document.createTextNode("");
+        const nextVal = document.createElement("strong");
+        nextVal.className = "font-bold";
+        nextWrap.appendChild(nextPrefix);
+        nextWrap.appendChild(nextVal);
+
+        const noMoreEl = document.createElement("span");
+        noMoreEl.className = "font-semibold text-amber-700 whitespace-nowrap hidden";
+
+        timeWrapEl.appendChild(lastWrap);
+        timeWrapEl.appendChild(dotEl);
+        timeWrapEl.appendChild(nextWrap);
+        timeWrapEl.appendChild(noMoreEl);
+
+        const dashEl = document.createElement("strong");
+        dashEl.className = "font-extrabold leading-none text-[var(--muted-foreground)] hidden";
+
+        rowEl.appendChild(labelEl);
+        rowEl.appendChild(timeWrapEl);
+        rowEl.appendChild(dashEl);
+
+        return { rowEl, labelEl, timeWrapEl, lastWrap, lastPrefix, lastVal, dotEl, nextWrap, nextPrefix, nextVal, noMoreEl, dashEl };
+      }
+
+      function ensureRouteNextUi() {
+        if (routeNextUi) return routeNextUi;
+        const outer = document.createElement("div");
+        outer.className = "flex items-center gap-3";
+
+        const img = document.createElement("img");
+        img.src = UTM_BUS_GRAPHIC;
+        img.alt = "UTM Shuttle Bus";
+        img.draggable = false;
+        img.className = "h-12 sm:h-14 w-auto object-contain shrink-0 select-none pointer-events-none";
+
+        const col = document.createElement("div");
+        col.className = "flex flex-col gap-0.5 min-w-0";
+
+        const titleEl = document.createElement("div");
+        titleEl.className = "font-bold text-[var(--table-header)] leading-snug";
+        titleEl.textContent = "Departure Time:";
+
+        const rowA = createRouteNextRow();
+        const rowB = createRouteNextRow();
+
+        const emptyEl = document.createElement("div");
+        emptyEl.className = "leading-snug text-[var(--muted-foreground)] hidden";
+
+        col.appendChild(titleEl);
+        col.appendChild(rowA.rowEl);
+        col.appendChild(rowB.rowEl);
+        col.appendChild(emptyEl);
+
+        outer.appendChild(img);
+        outer.appendChild(col);
+
+        routeNext.textContent = "";
+        routeNext.appendChild(outer);
+
+        routeNextUi = { img, rowA, rowB, emptyEl };
+        return routeNextUi;
+      }
+
+      function hideRouteNextRow(r) {
+        if (r.rowEl.className !== "hidden") r.rowEl.className = "hidden";
+        if (r.labelEl.textContent !== "") r.labelEl.textContent = "";
+        if (r.lastPrefix.nodeValue !== "") r.lastPrefix.nodeValue = "";
+        if (r.lastVal.textContent !== "") r.lastVal.textContent = "";
+        if (r.dotEl.textContent !== "") r.dotEl.textContent = "";
+        if (r.nextPrefix.nodeValue !== "") r.nextPrefix.nodeValue = "";
+        if (r.nextVal.textContent !== "") r.nextVal.textContent = "";
+        if (r.noMoreEl.textContent !== "") r.noMoreEl.textContent = "";
+        if (r.dashEl.textContent !== "") r.dashEl.textContent = "";
+      }
+
+      function updateRouteNextRow(r, slot, side, nowMin, zColor, highlightSide) {
+        const isMatch = highlightSide === side;
+        const isOther = highlightSide !== null && highlightSide !== side;
+        const rowCls = isMatch
+          ? "leading-snug rounded-md bg-[var(--content)] px-1.5 py-0.5 -ml-1.5 w-fit inline-flex items-baseline gap-x-2 gap-y-0.5 flex-wrap tabular-nums"
+          : (isOther ? "leading-snug opacity-45 inline-flex items-baseline gap-x-2 gap-y-0.5 flex-wrap tabular-nums" : "leading-snug inline-flex items-baseline gap-x-2 gap-y-0.5 flex-wrap tabular-nums");
+        if (r.rowEl.className !== rowCls) r.rowEl.className = rowCls;
+        if (r.labelEl.textContent !== slot.label) r.labelEl.textContent = slot.label;
+        if (r.labelEl.style.color !== zColor) r.labelEl.style.color = zColor;
+
+        const hasLast = slot.lastMin !== null;
+        const hasNext = slot.nextMin !== null;
+        const hasNoMore = !hasNext && hasLast;
+        const hasAny = hasLast || hasNext;
+
+        if (hasAny) {
+          if (r.timeWrapEl.classList.contains("hidden")) r.timeWrapEl.classList.remove("hidden");
+          if (!r.dashEl.classList.contains("hidden")) r.dashEl.classList.add("hidden");
+          if (r.dashEl.textContent !== "") r.dashEl.textContent = "";
+
+          r.lastWrap.classList.toggle("hidden", !hasLast);
+          if (hasLast) {
+            const agoText = formatCompactAgo(nowMin - slot.lastMin);
+            if (r.lastPrefix.nodeValue !== "Last ") r.lastPrefix.nodeValue = "Last ";
+            if (r.lastVal.textContent !== agoText) r.lastVal.textContent = agoText;
+            if (r.lastVal.style.color !== zColor) r.lastVal.style.color = zColor;
+          } else {
+            if (r.lastPrefix.nodeValue !== "") r.lastPrefix.nodeValue = "";
+            if (r.lastVal.textContent !== "") r.lastVal.textContent = "";
+          }
+
+          const hasDot = hasLast && (hasNext || hasNoMore);
+          r.dotEl.classList.toggle("hidden", !hasDot);
+          const dotText = hasDot ? "·" : "";
+          if (r.dotEl.textContent !== dotText) r.dotEl.textContent = dotText;
+
+          r.nextWrap.classList.toggle("hidden", !hasNext);
+          if (hasNext) {
+            const inText = formatCompactIn(slot.nextMin - nowMin);
+            if (r.nextPrefix.nodeValue !== "Next ") r.nextPrefix.nodeValue = "Next ";
+            if (r.nextVal.textContent !== inText) r.nextVal.textContent = inText;
+            if (r.nextVal.style.color !== zColor) r.nextVal.style.color = zColor;
+          } else {
+            if (r.nextPrefix.nodeValue !== "") r.nextPrefix.nodeValue = "";
+            if (r.nextVal.textContent !== "") r.nextVal.textContent = "";
+          }
+
+          r.noMoreEl.classList.toggle("hidden", !hasNoMore);
+          const noMoreText = hasNoMore ? "No more today" : "";
+          if (r.noMoreEl.textContent !== noMoreText) r.noMoreEl.textContent = noMoreText;
+        } else {
+          if (!r.timeWrapEl.classList.contains("hidden")) r.timeWrapEl.classList.add("hidden");
+          if (r.lastPrefix.nodeValue !== "") r.lastPrefix.nodeValue = "";
+          if (r.lastVal.textContent !== "") r.lastVal.textContent = "";
+          if (r.dotEl.textContent !== "") r.dotEl.textContent = "";
+          if (r.nextPrefix.nodeValue !== "") r.nextPrefix.nodeValue = "";
+          if (r.nextVal.textContent !== "") r.nextVal.textContent = "";
+          if (r.noMoreEl.textContent !== "") r.noMoreEl.textContent = "";
+          if (r.dashEl.classList.contains("hidden")) r.dashEl.classList.remove("hidden");
+          if (r.dashEl.textContent !== "—") r.dashEl.textContent = "—";
+        }
       }
 
       function renderRouteInfo(ctx) {
@@ -3329,21 +3546,31 @@
         if (!info) {
           routeNext.classList.add("hidden");
           routeNext.classList.remove("flex");
-          routeNext.innerHTML = "";
           routeInfo.classList.add("hidden");
           routeInfo.classList.remove("flex");
-          routeInfo.innerHTML = "";
           return;
         }
 
         const zColor = ctx.modeCfg.zones[state.zone].color;
-        const stopsHtml = info.stops.map((stop) => {
-          if (info.terminals && info.terminals.includes(stop)) {
-            return `<span class="inline-block px-1.5 py-0.5 rounded bg-[var(--table-header)] text-[var(--primary-foreground)] font-bold leading-none">${stop}</span>`;
-          }
-          return stop;
-        }).join(" · ");
+        const routeInfoKey = `${ctx.mode}:${state.zone}`;
+        if (routeInfoKey !== lastRouteInfoKey) {
+          lastRouteInfoKey = routeInfoKey;
+          const stopsHtml = info.stops.map((stop) => {
+            if (info.terminals && info.terminals.includes(stop)) {
+              return `<span class="inline-block px-1.5 py-0.5 rounded bg-[var(--table-header)] text-[var(--primary-foreground)] font-bold leading-none">${stop}</span>`;
+            }
+            return stop;
+          }).join(" · ");
+          routeInfo.innerHTML = `
+            <div class="font-bold text-[var(--table-header)] leading-snug">Terminals &amp; Stops:</div>
+            <div style="color:${zColor};" class="text-sm font-bold leading-snug">${info.endpoints}</div>
+            <div class="text-[var(--muted-foreground)] leading-relaxed">${stopsHtml}</div>
+          `;
+        }
+        routeInfo.classList.remove("hidden");
+        routeInfo.classList.add("flex");
 
+        const ui = ensureRouteNextUi();
         const zoneBusesAll = ctx.sec.buses.filter((b) => b.zone === state.zone);
         const activeOpt = getActiveTripOption();
         const activeLeg = activeOpt && activeOpt.legs && activeOpt.legs.length > 0
@@ -3351,7 +3578,6 @@
           : null;
         const highlightSide = activeLeg && activeLeg.zone === state.zone ? activeLeg.side : null;
 
-        let nextBodyHtml = "";
         if (zoneBusesAll.length > 0 && info.terminals && info.terminals.length === 2) {
           const [rTermA, rTermB] = info.terminals;
           const rDirA = `${rTermA} → ${rTermB}`;
@@ -3388,51 +3614,22 @@
           dirWin.a.label = (dirWin.a.nextMin !== null ? dirWin.a.nextNight : dirWin.a.lastNight) ? `${rTermA} → CP` : rDirA;
           dirWin.b.label = (dirWin.b.nextMin !== null ? dirWin.b.nextNight : dirWin.b.lastNight) ? `CP → ${rTermA}` : rDirB;
 
-          const rNextLine = (slot, side) => {
-            const isMatch = highlightSide === side;
-            const isOther = highlightSide !== null && highlightSide !== side;
-            const rowCls = isMatch
-              ? "leading-snug rounded-md bg-[var(--content)] px-1.5 py-0.5 -ml-1.5 w-fit inline-flex items-baseline gap-x-2 gap-y-0.5 flex-wrap tabular-nums"
-              : (isOther ? "leading-snug opacity-45 inline-flex items-baseline gap-x-2 gap-y-0.5 flex-wrap tabular-nums" : "leading-snug inline-flex items-baseline gap-x-2 gap-y-0.5 flex-wrap tabular-nums");
-            const parts = [];
-            if (slot.lastMin !== null) {
-              parts.push(`<span class="text-[var(--muted-foreground)] whitespace-nowrap">Last <strong style="color:${zColor};" class="font-bold">${formatCompactAgo(nowMin - slot.lastMin)}</strong></span>`);
-            }
-            if (slot.nextMin !== null) {
-              parts.push(`<span class="text-[var(--muted-foreground)] whitespace-nowrap">Next <strong style="color:${zColor};" class="font-bold">${formatCompactIn(slot.nextMin - nowMin)}</strong></span>`);
-            } else if (slot.lastMin !== null) {
-              parts.push(`<span class="font-semibold text-amber-700 whitespace-nowrap">No more today</span>`);
-            }
-            const timeEl = parts.length > 0
-              ? `<span class="inline-flex items-baseline gap-x-1.5 flex-wrap">${parts.join(`<span class="text-[var(--placeholder)]" aria-hidden="true">·</span>`)}</span>`
-              : `<strong class="font-extrabold leading-none text-[var(--muted-foreground)]">—</strong>`;
-            return `<div class="${rowCls}"><span style="color:${zColor};" class="font-semibold whitespace-nowrap">${slot.label}</span>${timeEl}</div>`;
-          };
-          nextBodyHtml = `${rNextLine(dirWin.a, "a")}${rNextLine(dirWin.b, "b")}`;
+          if (!ui.emptyEl.classList.contains("hidden")) ui.emptyEl.classList.add("hidden");
+          if (ui.emptyEl.textContent !== "") ui.emptyEl.textContent = "";
+          updateRouteNextRow(ui.rowA, dirWin.a, "a", nowMin, zColor, highlightSide);
+          updateRouteNextRow(ui.rowB, dirWin.b, "b", nowMin, zColor, highlightSide);
         } else {
+          hideRouteNextRow(ui.rowA);
+          hideRouteNextRow(ui.rowB);
           const emptyMsg = !ctx.dayZones.includes(state.zone)
             ? `No service on ${WEEKDAY_FULL[state.weekday]}`
             : "No more departures today";
-          nextBodyHtml = `<div class="leading-snug text-[var(--muted-foreground)]">${emptyMsg}</div>`;
+          if (ui.emptyEl.classList.contains("hidden")) ui.emptyEl.classList.remove("hidden");
+          if (ui.emptyEl.textContent !== emptyMsg) ui.emptyEl.textContent = emptyMsg;
         }
-        const nextLineHtml = `<div class="flex items-center gap-3"><img src="${UTM_BUS_GRAPHIC}" alt="UTM Shuttle Bus" draggable="false" class="h-12 sm:h-14 w-auto object-contain shrink-0 select-none pointer-events-none" /><div class="flex flex-col gap-0.5 min-w-0"><div class="font-bold text-[var(--table-header)] leading-snug">Departure Time:</div>${nextBodyHtml}</div></div>`;
 
-        routeInfo.innerHTML = `
-          <div class="font-bold text-[var(--table-header)] leading-snug">Terminals &amp; Stops:</div>
-          <div style="color:${zColor};" class="text-sm font-bold leading-snug">${info.endpoints}</div>
-          <div class="text-[var(--muted-foreground)] leading-relaxed">${stopsHtml}</div>
-        `;
-        routeInfo.classList.remove("hidden");
-        routeInfo.classList.add("flex");
-
-        routeNext.innerHTML = nextLineHtml;
-        if (nextLineHtml) {
-          routeNext.classList.remove("hidden");
-          routeNext.classList.add("flex");
-        } else {
-          routeNext.classList.add("hidden");
-          routeNext.classList.remove("flex");
-        }
+        routeNext.classList.remove("hidden");
+        routeNext.classList.add("flex");
       }
 
       // Bottom-sheet drawer state (the maroon handle + Next Departure peek are draggable)
@@ -3481,12 +3678,13 @@
 
       function applyDrawerTransform() {
         if (!scheduleDrawer) return;
-        if (drawerOpen) {
-          scheduleDrawer.style.transform = "translateY(0px)";
-        } else {
-          scheduleDrawer.style.transform = drawerPeek > 0
+        const next = drawerOpen
+          ? "translateY(0px)"
+          : (drawerPeek > 0
             ? `translateY(calc(100% - ${drawerPeek}px))`
-            : "translateY(calc(100% - 52px))";
+            : "translateY(calc(100% - 52px))");
+        if (scheduleDrawer.style.transform !== next) {
+          scheduleDrawer.style.transform = next;
         }
       }
 
@@ -3505,8 +3703,23 @@
         applyDrawerTransform();
       }
 
-      function updateDrawerPeek() {
-        if (!scheduleDrawer) return;
+      let pendingMapFit = false;
+      let pendingMapFitRaf1 = 0;
+      let pendingMapFitRaf2 = 0;
+
+      function cancelDeferredMapFit() {
+        if (pendingMapFitRaf1 && typeof cancelAnimationFrame === "function") {
+          cancelAnimationFrame(pendingMapFitRaf1);
+          pendingMapFitRaf1 = 0;
+        }
+        if (pendingMapFitRaf2 && typeof cancelAnimationFrame === "function") {
+          cancelAnimationFrame(pendingMapFitRaf2);
+          pendingMapFitRaf2 = 0;
+        }
+      }
+
+      function measureDrawerPeek() {
+        if (!scheduleDrawer) return { changed: false, refit: false };
         const handleEl = drawerHandle || routesBarRow;
         const barH = (handleEl && handleEl.offsetHeight) || 0;
         const nextH = routeNext && !routeNext.classList.contains("hidden") ? (routeNext.offsetHeight || 0) : 0;
@@ -3514,16 +3727,62 @@
         const blockH = routesBlock && routesBlock.offsetHeight ? routesBlock.offsetHeight : 0;
         const prevPeek = drawerPeek;
         drawerPeek = Math.max(blockH, barH + nextH + infoH);
-        if (drawerPeek !== prevPeek) {
-          invalidateMapMetrics();
+        const changed = drawerPeek !== prevPeek;
+        if (changed) invalidateMapMetrics();
+        const refit = Math.abs(drawerPeek - prevPeek) > 12 && !drawerOpen;
+        return { changed, refit };
+      }
+
+      function applyDrawerPeekWrites(res) {
+        if (!scheduleDrawer) return false;
+        if (res.changed) {
           document.documentElement.style.setProperty("--drawer-peek", drawerPeek + "px");
         }
         if (!drawerDrag && !drawerBounceResetTimer) applyDrawerTransform();
-        if (Math.abs(drawerPeek - prevPeek) > 12 && !drawerOpen) {
+        if (res.refit) {
           lastRouteFitKey = "";
           return true;
         }
         return false;
+      }
+
+      function updateDrawerPeek() {
+        if (!scheduleDrawer) return false;
+        return applyDrawerPeekWrites(measureDrawerPeek());
+      }
+
+      function syncLayoutAndAutoFit(forceRefit) {
+        cancelDeferredMapFit();
+        const peekRes = measureDrawerPeek();
+        const needFit = Boolean(forceRefit || peekRes.refit || pendingMapFit);
+        if (mapMetrics.dirty || needFit) {
+          refreshMapMetrics();
+        }
+        applyDrawerPeekWrites(peekRes);
+        if (forceRefit) lastRouteFitKey = "";
+        if (needFit) {
+          pendingMapFit = false;
+          autoFitMapToFocus(getContextSnapshot());
+        }
+      }
+
+      function scheduleDeferredMapFit() {
+        pendingMapFit = true;
+        if (pendingMapFitRaf1 || pendingMapFitRaf2) return;
+        if (typeof requestAnimationFrame === "function") {
+          pendingMapFitRaf1 = requestAnimationFrame(() => {
+            pendingMapFitRaf1 = 0;
+            if (!pendingMapFit && !mapMetrics.dirty) return;
+            pendingMapFitRaf2 = requestAnimationFrame(() => {
+              pendingMapFitRaf2 = 0;
+              if (pendingMapFit || mapMetrics.dirty) {
+                syncLayoutAndAutoFit(false);
+              }
+            });
+          });
+        } else {
+          syncLayoutAndAutoFit(false);
+        }
       }
 
       function setSvgLayerVisible(layer, visible) {
@@ -3552,17 +3811,41 @@
         return ox * oy;
       }
 
+      let pinMeasureCtx = null;
+      const pinTextWidthCache = new Map();
+
+      function measurePinTextWidth(text, fs, fw) {
+        const key = `${fw}:${fs}:${text}`;
+        const cached = pinTextWidthCache.get(key);
+        if (cached !== undefined) return cached;
+        let w = 0;
+        if (typeof document !== "undefined") {
+          if (!pinMeasureCtx) {
+            const c = document.createElement("canvas");
+            pinMeasureCtx = c && typeof c.getContext === "function" ? c.getContext("2d") : null;
+          }
+          if (pinMeasureCtx) {
+            pinMeasureCtx.font = `${fw} ${fs}px ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif`;
+            w = pinMeasureCtx.measureText(text).width;
+          }
+        }
+        if (!(w > 0)) w = text.length * fs * (fw === "800" ? 0.62 : 0.58);
+        pinTextWidthCache.set(key, w);
+        return w;
+      }
+
       function estimatePinLabelBox(text, x, y, anchor, fs, isTerminal) {
         if (isTerminal) {
           const padX = 10;
-          const padY = 5;
-          const textW = text.length * fs * 0.62;
+          const padY = 5.5;
+          const textW = measurePinTextWidth(text, fs, "800");
           const w = textW + padX * 2;
-          const h = fs + padY * 2;
+          const h = fs * 1.18 + padY * 2;
           const x1 = anchor === "start" ? x - padX : anchor === "end" ? x - textW - padX : x - w / 2;
-          return { x1, x2: x1 + w, y1: y - fs - padY + 2, y2: y + padY + 2, w, h };
+          return { x1, x2: x1 + w, y1: y - fs * 0.94 - padY, y2: y + fs * 0.24 + padY, w, h };
         }
-        const w = text.length * fs * 0.58 + 10;
+        const textW = measurePinTextWidth(text, fs, "500");
+        const w = textW + 10;
         const h = fs + 6;
         const x1 = anchor === "start" ? x - 3 : anchor === "end" ? x - w + 3 : x - w / 2;
         return { x1, x2: x1 + w, y1: y - fs - 2, y2: y + 4, w, h };
@@ -3836,7 +4119,7 @@
             el.style.opacity = "";
           });
           staticLabelEls.forEach((el) => {
-            el.style.display = "";
+            el.style.visibility = "";
             el.style.opacity = "";
           });
           return;
@@ -3969,10 +4252,10 @@
         });
         staticLabelEls.forEach((el) => {
           if (activeIndices.has(el.dataset.locIdx)) {
-            el.style.display = "none";
+            el.style.visibility = "hidden";
             el.style.opacity = "";
           } else {
-            el.style.display = "";
+            el.style.visibility = "";
             el.style.opacity = "0.32";
           }
         });
@@ -4029,7 +4312,6 @@
           });
 
         const placedBoxes = [];
-        const terminalPills = [];
         const labelOrder = pinMeta
           .slice()
           .sort((a, b) => {
@@ -4104,23 +4386,36 @@
           }
 
           if (p.isTerminal) {
+            let rx = best.bx.x1 + 2;
+            let ry = best.bx.y1 + 2;
+            const rw = best.bx.w - 4;
+            const rh = best.bx.h - 4;
+            let dx = 0;
+            let dy = 0;
+            if (rx < 6) dx = 6 - rx;
+            else if (rx + rw > MAP_VIEWBOX_W - 6) dx = (MAP_VIEWBOX_W - 6) - (rx + rw);
+            if (ry < 6) dy = 6 - ry;
+            else if (ry + rh > MAP_VIEWBOX_H - 6) dy = (MAP_VIEWBOX_H - 6) - (ry + rh);
+            rx += dx;
+            ry += dy;
+
             const tagGroup = createSvgEl("g", {
               class: "route-pin-terminal-tag",
               "data-loc-idx": p.idx
             });
             const rectEl = createSvgEl("rect", {
               class: p.roleInfo ? p.roleInfo.pillCls : "route-pin-pill",
-              x: (best.bx.x1 + 2).toFixed(1),
-              y: (best.bx.y1 + 2).toFixed(1),
-              width: (best.bx.w - 4).toFixed(1),
-              height: (best.bx.h - 4).toFixed(1),
+              x: rx.toFixed(1),
+              y: ry.toFixed(1),
+              width: rw.toFixed(1),
+              height: rh.toFixed(1),
               rx: "6"
             });
             const textEl = createSvgEl("text", {
               class: (p.roleInfo && p.roleInfo.labelCls) ? p.roleInfo.labelCls : "route-pin-label is-terminal",
               "data-loc-idx": p.idx,
-              x: best.x.toFixed(1),
-              y: best.y.toFixed(1),
+              x: (best.x + dx).toFixed(1),
+              y: (best.y + dy).toFixed(1),
               "text-anchor": best.anchor,
               "font-size": fs,
               "font-weight": fw
@@ -4128,7 +4423,6 @@
             tagGroup.appendChild(rectEl);
             tagGroup.appendChild(textEl);
             labelsGroup.appendChild(tagGroup);
-            terminalPills.push({ rectEl, textEl });
           } else {
             labelsGroup.appendChild(createSvgEl("text", {
               class: "route-pin-label",
@@ -4144,44 +4438,6 @@
 
         layerRoutePins.appendChild(iconsGroup);
         layerRoutePins.appendChild(labelsGroup);
-
-        // Batch all SVG getBBox() reads before writing attributes to prevent layout thrashing
-        const pillBoxes = terminalPills.map(({ rectEl, textEl }) => {
-          if (typeof textEl.getBBox !== "function") return null;
-          try {
-            const bb = textEl.getBBox();
-            if (!bb || !(bb.width > 0)) return null;
-            return { rectEl, textEl, bb, origX: Number(textEl.getAttribute("x")), origY: Number(textEl.getAttribute("y")) };
-          } catch (_) {
-            return null;
-          }
-        });
-        for (const item of pillBoxes) {
-          if (!item) continue;
-          const { rectEl, textEl, bb, origX, origY } = item;
-          const padX = 8;
-          const padY = 3.5;
-          let rx = bb.x - padX;
-          let ry = bb.y - padY;
-          const rw = bb.width + padX * 2;
-          const rh = bb.height + padY * 2;
-          let dx = 0;
-          let dy = 0;
-          if (rx < 6) dx = 6 - rx;
-          else if (rx + rw > MAP_VIEWBOX_W - 6) dx = (MAP_VIEWBOX_W - 6) - (rx + rw);
-          if (ry < 6) dy = 6 - ry;
-          else if (ry + rh > MAP_VIEWBOX_H - 6) dy = (MAP_VIEWBOX_H - 6) - (ry + rh);
-          if (dx !== 0 || dy !== 0) {
-            textEl.setAttribute("x", (origX + dx).toFixed(1));
-            textEl.setAttribute("y", (origY + dy).toFixed(1));
-            rx += dx;
-            ry += dy;
-          }
-          rectEl.setAttribute("x", rx.toFixed(1));
-          rectEl.setAttribute("y", ry.toFixed(1));
-          rectEl.setAttribute("width", rw.toFixed(1));
-          rectEl.setAttribute("height", rh.toFixed(1));
-        }
       }
 
       function renderMap(ctx) {
@@ -4239,52 +4495,130 @@
         renderUserLocationOnMap();
       }
 
+      let lastPlannerCardKey = "hidden";
+      let plannerDepartTextEl = null;
+      let plannerFriBreakEl = null;
+      let lastPlannerDepartHtml = "";
+      let lastPlannerFriBreak = false;
+
+      function buildLegDepartureParts(leg, ctx) {
+        const win = getLegDepartureWindow(leg, ctx);
+        const sep = `<span class="text-[var(--placeholder)] mx-1.5" aria-hidden="true">·</span>`;
+        let textHtml = "";
+        if (win.lastMin !== null && win.nextMin !== null) {
+          textHtml = `Bus depart <strong class="font-bold">${formatCompactAgo(ctx.timeMin - win.lastMin)}</strong>${sep}<strong class="font-bold">${formatCompactIn(win.nextMin - ctx.timeMin)}</strong>`;
+        } else if (win.nextMin !== null) {
+          textHtml = `Bus depart <strong class="font-bold">${formatCompactIn(win.nextMin - ctx.timeMin)}</strong>`;
+        } else if (win.lastMin !== null) {
+          textHtml = `Bus depart <strong class="font-bold">${formatCompactAgo(ctx.timeMin - win.lastMin)}</strong>${sep}<span class="font-semibold text-amber-700">No more today</span>`;
+        } else {
+          textHtml = `<span class="font-semibold text-amber-700">No service today</span>`;
+        }
+        return { textHtml, friBreak: Boolean(ctx.friBreak) };
+      }
+
       function renderRoutePlannerCard(ctx) {
         if (!routePlannerCard) return;
-        invalidateMapMetrics();
         if (state.destLocIdx === null) {
+          if (lastPlannerCardKey === "hidden" && routePlannerCard.classList.contains("hidden")) {
+            return;
+          }
+          lastPlannerCardKey = "hidden";
+          plannerDepartTextEl = null;
+          plannerFriBreakEl = null;
+          lastPlannerDepartHtml = "";
+          lastPlannerFriBreak = false;
           routePlannerCard.classList.add("hidden");
           routePlannerCard.innerHTML = "";
+          invalidateMapMetrics();
           return;
         }
 
         const dest = LOCATIONS[state.destLocIdx];
-        routePlannerCard.classList.remove("hidden");
 
         const walkIconSvg = `<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" class="shrink-0" aria-hidden="true"><circle cx="13" cy="4.5" r="2"></circle><path d="M10 21l2-6-3-3 2-4 3 2 3-1"></path><path d="M15 21l-1.5-5"></path><path d="M8 12l-2 3"></path></svg>`;
         const busIconSvg = `<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" class="shrink-0" aria-hidden="true"><rect x="4" y="3" width="16" height="15" rx="3"></rect><line x1="4" y1="11" x2="20" y2="11"></line><path d="M7.5 18v2.5"></path><path d="M16.5 18v2.5"></path><circle cx="8" cy="14.5" r="1.15" fill="currentColor" stroke="none"></circle><circle cx="16" cy="14.5" r="1.15" fill="currentColor" stroke="none"></circle></svg>`;
 
         if (geo.status === "locating" || geo.status === "idle") {
+          const key = "geo:locating";
+          if (lastPlannerCardKey === key) return;
+          lastPlannerCardKey = key;
+          plannerDepartTextEl = null;
+          plannerFriBreakEl = null;
+          lastPlannerDepartHtml = "";
+          lastPlannerFriBreak = false;
+          routePlannerCard.classList.remove("hidden");
           routePlannerCard.innerHTML = `
             <div class="px-3 py-2.5 flex items-center gap-2 text-xs text-[var(--muted-foreground)]">
               <span class="w-3.5 h-3.5 rounded-full border-2 border-blue-600 border-t-transparent animate-spin shrink-0"></span>
               <span class="truncate">Locating your position…</span>
             </div>`;
+          invalidateMapMetrics();
           return;
         }
 
         if (geo.status !== "ready") {
+          const distKey = geo.status === "out_of_campus" ? (geo.nearestDistM / 1000).toFixed(1) : "";
+          const key = `geo:${geo.status}:${distKey}`;
+          if (lastPlannerCardKey === key) return;
+          lastPlannerCardKey = key;
+          plannerDepartTextEl = null;
+          plannerFriBreakEl = null;
+          lastPlannerDepartHtml = "";
+          lastPlannerFriBreak = false;
+          routePlannerCard.classList.remove("hidden");
           const msg = geo.status === "out_of_campus"
-            ? `You're outside UTM campus (${(geo.nearestDistM / 1000).toFixed(1)} km away)`
+            ? `You're outside UTM campus (${distKey} km away)`
             : (geo.status === "denied" ? "Turn on Location so we can guide you from here" : "Couldn't find your location — tap Retry");
           routePlannerCard.innerHTML = `
             <div class="px-3 py-2.5 flex items-center justify-between gap-2 text-xs">
               <span class="font-medium text-[var(--error)] truncate">${escapeHtml(msg)}</span>
               <button type="button" data-trip-action="retry-geo" class="px-2.5 py-1 rounded-md bg-[var(--primary)] text-[var(--primary-foreground)] text-[11px] font-semibold hover:opacity-90 transition shrink-0">Retry</button>
             </div>`;
+          invalidateMapMetrics();
           return;
         }
 
         const trip = state.tripResult;
         if (!trip || trip.options.length === 0) {
+          const distLabel = formatMeters(trip ? trip.directDistM : 0);
+          const key = `empty:${state.destLocIdx}:${state.weekday}:${distLabel}`;
+          if (lastPlannerCardKey === key) return;
+          lastPlannerCardKey = key;
+          plannerDepartTextEl = null;
+          plannerFriBreakEl = null;
+          lastPlannerDepartHtml = "";
+          lastPlannerFriBreak = false;
+          routePlannerCard.classList.remove("hidden");
           routePlannerCard.innerHTML = `
             <div class="px-3 py-2.5 flex items-center text-xs text-[var(--muted-foreground)]">
-              <span class="truncate">No shuttle to <strong class="text-[var(--foreground)]">${escapeHtml(dest.short || dest.name)}</strong> on ${WEEKDAY_LABELS[state.weekday]} · ${formatMeters(trip ? trip.directDistM : 0)} away</span>
+              <span class="truncate">No shuttle to <strong class="text-[var(--foreground)]">${escapeHtml(dest.short || dest.name)}</strong> on ${WEEKDAY_LABELS[state.weekday]} · ${distLabel} away</span>
             </div>`;
+          invalidateMapMetrics();
           return;
         }
 
         const opt = getActiveTripOption();
+        const optsSig = trip.options.map((o) => o.key).join(",");
+        const structKey = `trip:${ctx.mode}:${state.weekday}:${state.destLocIdx}:${state.selectedOptionIdx}:${state.focusedLegIdx}:${opt.key}:${opt.boardDistM ?? ""}:${opt.alightDistM ?? ""}:${optsSig}`;
+        if (structKey === lastPlannerCardKey) {
+          if (opt.type === "direct" || (opt.legs && opt.legs.length > 0)) {
+            const focusLeg = opt.type === "direct" ? opt.legs[0] : (opt.legs[state.focusedLegIdx] || opt.legs[0]);
+            const { textHtml, friBreak } = buildLegDepartureParts(focusLeg, ctx);
+            if (plannerDepartTextEl && textHtml !== lastPlannerDepartHtml) {
+              plannerDepartTextEl.innerHTML = textHtml;
+              lastPlannerDepartHtml = textHtml;
+            }
+            if (plannerFriBreakEl && friBreak !== lastPlannerFriBreak) {
+              plannerFriBreakEl.classList.toggle("hidden", !friBreak);
+              plannerFriBreakEl.textContent = friBreak ? "Fri break" : "";
+              lastPlannerFriBreak = friBreak;
+            }
+          }
+          return;
+        }
+
+        routePlannerCard.classList.remove("hidden");
         const zoneCfg = ctx.modeCfg.zones;
 
         const renderBusBadge = (leg, lIdx, isMulti) => {
@@ -4306,25 +4640,11 @@
         };
 
         const renderLegDepartureStrip = (leg, zColor) => {
-          const win = getLegDepartureWindow(leg, ctx);
-          const sep = `<span class="text-[var(--placeholder)] mx-1.5" aria-hidden="true">·</span>`;
-          let textHtml = "";
-          if (win.lastMin !== null && win.nextMin !== null) {
-            textHtml = `Bus depart <strong class="font-bold">${formatCompactAgo(ctx.timeMin - win.lastMin)}</strong>${sep}<strong class="font-bold">${formatCompactIn(win.nextMin - ctx.timeMin)}</strong>`;
-          } else if (win.nextMin !== null) {
-            textHtml = `Bus depart <strong class="font-bold">${formatCompactIn(win.nextMin - ctx.timeMin)}</strong>`;
-          } else if (win.lastMin !== null) {
-            textHtml = `Bus depart <strong class="font-bold">${formatCompactAgo(ctx.timeMin - win.lastMin)}</strong>${sep}<span class="font-semibold text-amber-700">No more today</span>`;
-          } else {
-            textHtml = `<span class="font-semibold text-amber-700">No service today</span>`;
-          }
-          const friHtml = ctx.friBreak
-            ? `<span class="text-[11px] font-semibold text-amber-700 whitespace-nowrap shrink-0">Fri break</span>`
-            : "";
+          const { textHtml, friBreak } = buildLegDepartureParts(leg, ctx);
           return `
-            <div style="color:${zColor};" class="mt-1.5 flex items-center justify-between gap-2 text-[11.5px] font-medium leading-snug tabular-nums">
-              <div class="min-w-0">${textHtml}</div>
-              ${friHtml}
+            <div data-trip-depart-strip style="color:${zColor};" class="mt-1.5 flex items-center justify-between gap-2 text-[11.5px] font-medium leading-snug tabular-nums">
+              <div data-trip-depart-text class="min-w-0">${textHtml}</div>
+              <span data-trip-fri-break class="text-[11px] font-semibold text-amber-700 whitespace-nowrap shrink-0${friBreak ? "" : " hidden"}">${friBreak ? "Fri break" : ""}</span>
             </div>`;
         };
 
@@ -4443,6 +4763,12 @@
             ${rightHtml ? `<div class="flex items-center shrink-0">${rightHtml}</div>` : ""}
           </div>
           ${subRowHtml}`;
+        plannerDepartTextEl = routePlannerCard.querySelector("[data-trip-depart-text]");
+        plannerFriBreakEl = routePlannerCard.querySelector("[data-trip-fri-break]");
+        lastPlannerCardKey = structKey;
+        lastPlannerDepartHtml = plannerDepartTextEl ? plannerDepartTextEl.innerHTML : "";
+        lastPlannerFriBreak = Boolean(ctx.friBreak);
+        invalidateMapMetrics();
       }
 
       function renderTimeBadges(list, earliestMin, zColor) {
@@ -4504,19 +4830,30 @@
         };
       }
 
+      let lastScheduleKey = "";
+
       function renderSchedule(ctx) {
         if (state.zone === null) {
+          const key = "empty:no-zone";
+          if (key === lastScheduleKey) return;
+          lastScheduleKey = key;
           tablesRoot.innerHTML = emptyCard("Select a route to view departure times");
           return;
         }
 
         if (!ctx.dayZones.includes(state.zone)) {
+          const key = `empty:no-service:${state.weekday}:${state.zone}`;
+          if (key === lastScheduleKey) return;
+          lastScheduleKey = key;
           tablesRoot.innerHTML = emptyCard(`No service on ${WEEKDAY_FULL[state.weekday]}.`);
           return;
         }
 
         const zoneBuses = ctx.activeBuses.filter((b) => b.zone === state.zone);
         if (zoneBuses.length === 0) {
+          const key = `empty:no-more:${ctx.dayId}:${state.zone}`;
+          if (key === lastScheduleKey) return;
+          lastScheduleKey = key;
           tablesRoot.innerHTML = emptyCard("No more departures today");
           return;
         }
@@ -4526,6 +4863,12 @@
         const dirA = `From ${termA} to ${termB}`;
         const dirB = `From ${termB} to ${termA}`;
         const model = buildScheduleModel(zoneBuses, termA, dirA, dirB);
+        const rowSig = model.rows
+          .map((r) => `${r.bus}:${r.listA.length}:${r.listA[0] ? r.listA[0].t : ""}:${r.listB.length}:${r.listB[0] ? r.listB[0].t : ""}`)
+          .join("|");
+        const key = `sched:${ctx.dayId}:${state.weekday}:${state.zone}:${model.minA}:${model.minB}:${rowSig}`;
+        if (key === lastScheduleKey) return;
+        lastScheduleKey = key;
 
         const statusHtml = `<span class="font-semibold">All Upcoming Departures</span>`;
 
@@ -4567,9 +4910,14 @@
         renderLocateButtonState();
         renderRouteBar(ctx);
         renderRouteInfo(ctx);
-        updateDrawerPeek();
         renderMap(ctx);
-        autoFitMapToFocus(ctx);
+        if (mapMetrics.dirty) {
+          scheduleDeferredMapFit();
+        } else {
+          pendingMapFit = false;
+          cancelDeferredMapFit();
+          autoFitMapToFocus(ctx);
+        }
         renderSchedule(ctx);
         if (state.zone !== null) triggerDrawerPeekHintOnce();
       }
@@ -4749,13 +5097,25 @@
 
         window.addEventListener("resize", () => {
           invalidateMapMetrics();
-          updateDrawerPeek();
-          lastRouteFitKey = "";
-          autoFitMapToFocus(getContextSnapshot());
+          syncLayoutAndAutoFit(true);
         });
         if (typeof ResizeObserver !== "undefined") {
-          const drawerRO = new ResizeObserver(() => {
-            if (updateDrawerPeek()) {
+          const drawerRO = new ResizeObserver((entries) => {
+            for (const entry of entries) {
+              if (entry.target === routePlannerCard || entry.target === quickPlaces) {
+                invalidateMapMetrics();
+                break;
+              }
+            }
+            const peekRes = measureDrawerPeek();
+            const needFit = peekRes.refit || pendingMapFit;
+            if (mapMetrics.dirty || needFit) {
+              refreshMapMetrics();
+            }
+            applyDrawerPeekWrites(peekRes);
+            if (needFit) {
+              cancelDeferredMapFit();
+              pendingMapFit = false;
               autoFitMapToFocus(getContextSnapshot());
             }
           });
@@ -4763,18 +5123,18 @@
           drawerRO.observe(drawerHandle || routesBarRow);
           drawerRO.observe(routeNext);
           if (routeInfo) drawerRO.observe(routeInfo);
+          if (routePlannerCard) drawerRO.observe(routePlannerCard);
+          if (quickPlaces) drawerRO.observe(quickPlaces);
         }
         if (typeof requestAnimationFrame === "function") {
           requestAnimationFrame(() => {
             invalidateMapMetrics();
-            updateDrawerPeek();
-            lastRouteFitKey = "";
-            autoFitMapToFocus(getContextSnapshot());
+            syncLayoutAndAutoFit(true);
           });
         }
         setTimeout(() => {
           invalidateMapMetrics();
-          updateDrawerPeek();
+          syncLayoutAndAutoFit(false);
         }, 60);
 
         // Map Pan/Zoom Gestures (GPU-composited + rAF-batched, zero layout reflows during interaction)
