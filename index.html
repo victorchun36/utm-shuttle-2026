@@ -174,6 +174,27 @@
       fill: #eab308;
     }
 
+    /* Terminals and Stops: MRT-style bent line with uniform stop spacing */
+    #stops-strip-scroll {
+      overflow-x: auto;
+      overflow-y: hidden;
+      scrollbar-width: none;
+    }
+    #stops-strip-scroll::-webkit-scrollbar {
+      display: none;
+    }
+    .stops-strip {
+      position: relative;
+    }
+    .stops-lbl {
+      position: absolute;
+      transform: translateX(-50%);
+      font-size: 12px;
+      line-height: 14px;
+      white-space: nowrap;
+      color: var(--foreground);
+    }
+
     /* Bottom-sheet drawer (the maroon Routes bar is the handle) */
     #schedule-drawer {
       transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1);
@@ -710,12 +731,13 @@
           <!-- Populated by JS when a route is selected -->
         </div>
 
-        <div id="route-info" class="hidden border-t border-[var(--border)] px-4 py-2.5 flex-col gap-1 text-xs cursor-grab select-none touch-none">
-          <!-- Populated by JS when a route is selected -->
-        </div>
       </div>
 
       <div id="drawer-content" class="flex-1 min-h-0 overflow-y-auto overscroll-contain p-2.5 space-y-2.5">
+        <div id="route-info" class="hidden bg-[var(--card)] border border-[var(--border)] rounded-xl shadow-sm p-4 flex-col gap-2 text-xs">
+          <!-- Populated by JS when a route is selected -->
+        </div>
+
         <main id="tables-root">
           <!-- Populated by JS -->
         </main>
@@ -3803,6 +3825,76 @@
         }
       }
 
+      const STOPS_STEP = 96;
+      const STOPS_PAD = 52;
+      const STOPS_BEND_R = 10;
+      const STOPS_LINE_Y = 32;
+
+      function buildStopsStrip(info, zColor, innerW) {
+        const stops = info.stops || [];
+        const n = stops.length;
+        if (!n) return "";
+        const R = STOPS_BEND_R;
+        const usable = Math.max(STOPS_STEP, innerW - STOPS_PAD * 2);
+        const perRowMax = Math.max(1, Math.floor(usable / STOPS_STEP) + 1);
+        const rowCount = Math.max(1, Math.ceil(n / perRowMax));
+        const base = Math.floor(n / rowCount);
+        const extra = n % rowCount;
+        const rowGap = STOPS_STEP - Math.PI * R;
+        const rows = [];
+        let curX = STOPS_PAD;
+        for (let r = 0; r < rowCount; r++) {
+          const m = base + (r < extra ? 1 : 0);
+          const xs = [];
+          for (let j = 0; j < m; j++) xs.push(r % 2 === 0 ? curX + j * STOPS_STEP : curX - j * STOPS_STEP);
+          curX = xs[xs.length - 1];
+          rows.push({ xs, y: STOPS_LINE_Y + r * rowGap });
+        }
+        let d = `M ${rows[0].xs[0]} ${rows[0].y}`;
+        const dots = [];
+        const labels = [];
+        let k = 0;
+        for (let r = 0; r < rowCount; r++) {
+          const xs = rows[r].xs;
+          const y = rows[r].y;
+          d += ` L ${xs[xs.length - 1]} ${y}`;
+          if (r < rowCount - 1) {
+            const xe = xs[xs.length - 1];
+            const yn = y + rowGap;
+            if (r % 2 === 0) {
+              d += ` H ${xe + R} A ${R} ${R} 0 0 1 ${xe + R} ${y + R} V ${yn - R} A ${R} ${R} 0 0 1 ${xe} ${yn}`;
+            } else {
+              d += ` H ${xe - R} A ${R} ${R} 0 0 0 ${xe - R} ${y + R} V ${yn - R} A ${R} ${R} 0 0 0 ${xe} ${yn}`;
+            }
+          }
+          for (let j = 0; j < xs.length; j++) {
+            const x = xs[j];
+            const isTerminal = k === 0 || k === n - 1;
+            const rr = isTerminal ? 7 : 5;
+            dots.push(`<circle cx="${x}" cy="${y}" r="${rr}" fill="${isTerminal ? zColor : "#ffffff"}" stroke="${zColor}" stroke-width="2"/>`);
+            const seam = r < rowCount - 1 && j === xs.length - 1;
+            labels.push(`<span class="stops-lbl" style="left:${x}px;top:${seam ? y - 26 : y + 10}px;">${escapeHtml(stops[k])}</span>`);
+            k++;
+          }
+        }
+        const rowEnds = rows.map((row) => Math.max(...row.xs));
+        const width = Math.max(...rowEnds) + STOPS_PAD;
+        const height = (rowCount - 1) * rowGap + STOPS_LINE_Y + 26;
+        return `<div id="stops-strip-scroll"><div class="stops-strip" style="width:${Math.round(width)}px;height:${Math.round(height)}px;">`
+          + `<svg width="${Math.round(width)}" height="${Math.round(height)}" style="position:absolute;left:0;top:0;overflow:visible;" aria-hidden="true">`
+          + `<path d="${d}" fill="none" stroke="${zColor}" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>${dots.join("")}</svg>`
+          + `${labels.join("")}</div></div>`;
+      }
+
+      function paintRouteInfo(info, zColor) {
+        const innerW = Math.max(200, (routeInfo.clientWidth || 0) - 32);
+        const key = `${state.zone}|${innerW}|${zColor}`;
+        if (key === lastRouteInfoKey) return;
+        lastRouteInfoKey = key;
+        routeInfo.innerHTML = `<div class="font-bold text-[var(--table-header)] leading-snug">Terminals &amp; Stops:</div>`
+          + buildStopsStrip(info, zColor, innerW);
+      }
+
       function renderRouteInfo(ctx) {
         const info = state.zone !== null ? ctx.modeCfg.routeInfo[state.zone] : null;
         if (!info) {
@@ -3810,27 +3902,14 @@
           routeNext.classList.remove("flex");
           routeInfo.classList.add("hidden");
           routeInfo.classList.remove("flex");
+          lastRouteInfoKey = "";
           return;
         }
 
         const zColor = ctx.modeCfg.zones[state.zone].color;
-        const routeInfoKey = `${ctx.mode}:${state.zone}`;
-        if (routeInfoKey !== lastRouteInfoKey) {
-          lastRouteInfoKey = routeInfoKey;
-          const stopsHtml = info.stops.map((stop) => {
-            if (info.terminals && info.terminals.includes(stop)) {
-              return `<span class="inline-block px-1.5 py-0.5 rounded bg-[var(--table-header)] text-[var(--primary-foreground)] font-bold leading-none">${stop}</span>`;
-            }
-            return stop;
-          }).join(" · ");
-          routeInfo.innerHTML = `
-            <div class="font-bold text-[var(--table-header)] leading-snug">Terminals &amp; Stops:</div>
-            <div style="color:${zColor};" class="text-sm font-bold leading-snug">${info.endpoints}</div>
-            <div class="text-[var(--muted-foreground)] leading-relaxed">${stopsHtml}</div>
-          `;
-        }
         routeInfo.classList.remove("hidden");
         routeInfo.classList.add("flex");
+        paintRouteInfo(info, zColor);
 
         const ui = ensureRouteNextUi();
         const zoneBusesAll = ctx.sec.buses.filter((b) => b.zone === state.zone);
@@ -3985,10 +4064,9 @@
         const handleEl = drawerHandle || routesBarRow;
         const barH = (handleEl && handleEl.offsetHeight) || 0;
         const nextH = routeNext && !routeNext.classList.contains("hidden") ? (routeNext.offsetHeight || 0) : 0;
-        const infoH = routeInfo && !routeInfo.classList.contains("hidden") ? (routeInfo.offsetHeight || 0) : 0;
         const blockH = routesBlock && routesBlock.offsetHeight ? routesBlock.offsetHeight : 0;
         const prevPeek = drawerPeek;
-        drawerPeek = Math.max(blockH, barH + nextH + infoH);
+        drawerPeek = Math.max(blockH, barH + nextH);
         const changed = drawerPeek !== prevPeek;
         if (changed) invalidateMapMetrics();
         const refit = Math.abs(drawerPeek - prevPeek) > 12 && !drawerOpen;
@@ -5285,7 +5363,7 @@
         // NOTE: no setPointerCapture here — capture retargets the follow-up `click` to the
         // container, which would swallow route-button clicks and toggle the drawer instead.
         // Use document-level move/up listeners so dragging keeps working outside the handle.
-        const drawerTriggerEls = [drawerHandle || routesBarRow, routeNext, routeInfo].filter(Boolean);
+        const drawerTriggerEls = [drawerHandle || routesBarRow, routeNext].filter(Boolean);
         drawerTriggerEls.forEach((el) => {
           el.addEventListener("pointerdown", (e) => {
             if (typeof e.button === "number" && e.button !== 0) return;
@@ -5365,9 +5443,18 @@
           });
         }
 
+        let resizeStripTimer = null;
         window.addEventListener("resize", () => {
           invalidateMapMetrics();
           syncLayoutAndAutoFit(true);
+          if (resizeStripTimer) clearTimeout(resizeStripTimer);
+          resizeStripTimer = setTimeout(() => {
+            resizeStripTimer = null;
+            lastRouteInfoKey = "";
+            const rzCtx = getContextSnapshot();
+            const rzInfo = state.zone !== null ? rzCtx.modeCfg.routeInfo[state.zone] : null;
+            if (rzInfo) paintRouteInfo(rzInfo, rzCtx.modeCfg.zones[state.zone].color);
+          }, 120);
         });
         if (typeof ResizeObserver !== "undefined") {
           const drawerRO = new ResizeObserver((entries) => {
@@ -5392,7 +5479,6 @@
           if (routesBlock) drawerRO.observe(routesBlock);
           drawerRO.observe(drawerHandle || routesBarRow);
           drawerRO.observe(routeNext);
-          if (routeInfo) drawerRO.observe(routeInfo);
           if (routePlannerCard) drawerRO.observe(routePlannerCard);
           if (quickPlaces) drawerRO.observe(quickPlaces);
         }
