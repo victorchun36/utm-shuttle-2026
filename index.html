@@ -329,6 +329,28 @@
     #feedback-modal-panel.is-thanks #feedback-modal-body {
       padding: 9px 16px;
     }
+    .feedback-close-btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+      width: 26px;
+      height: 26px;
+      margin: -4px -6px -4px 0;
+      border-radius: 8px;
+      border: none;
+      background: transparent;
+      color: var(--muted-foreground);
+      cursor: pointer;
+      transition: background-color 0.16s ease, color 0.16s ease, transform 0.12s ease;
+    }
+    .feedback-close-btn:hover {
+      background-color: var(--content);
+      color: var(--foreground);
+    }
+    .feedback-close-btn:active {
+      transform: scale(0.94);
+    }
     .feedback-thumb-btn {
       display: inline-flex;
       align-items: center;
@@ -788,7 +810,14 @@
         <form id="feedback-form" class="space-y-2.5" novalidate>
           <div class="flex items-center justify-between gap-3">
             <div id="feedback-modal-title" class="text-xs font-semibold text-[var(--foreground)]">Was this helpful?</div>
-            <div class="flex items-center gap-1.5 shrink-0" role="group" aria-label="Was this helpful?">
+            <button id="feedback-close" type="button" title="Close" aria-label="Close" class="feedback-close-btn">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M18 6 6 18"></path>
+                <path d="m6 6 12 12"></path>
+              </svg>
+            </button>
+          </div>
+          <div class="flex items-center gap-1.5" role="group" aria-label="Was this helpful?">
               <button id="feedback-up" type="button" data-feedback-vote="up" title="Helpful" aria-label="Thumbs up (Helpful)" aria-pressed="false" class="feedback-thumb-btn">
                 <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                   <path d="M7 10v12"></path>
@@ -801,7 +830,6 @@
                   <path d="M9 18.12 10 14H4.17a2 2 0 0 1-1.92-2.56l2.33-8A2 2 0 0 1 6.5 2H20a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2h-2.76a2 2 0 0 0-1.79 1.11L12 22a3.13 3.13 0 0 1-3-3.88Z"></path>
                 </svg>
               </button>
-            </div>
           </div>
           <label for="feedback-text" class="hidden">Feedback (optional)</label>
           <textarea id="feedback-text" rows="3" placeholder="Tell us what worked or what can be improved! (optional)"></textarea>
@@ -5878,6 +5906,8 @@
             closeModal();
           }
         });
+        const closeBtn = document.getElementById("feedback-close");
+        if (closeBtn) closeBtn.addEventListener("click", closeModal);
         upBtn.addEventListener("click", () => setVote("up"));
         downBtn.addEventListener("click", () => setVote("down"));
 
