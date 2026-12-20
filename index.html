@@ -133,6 +133,14 @@
     .route-track.is-trip-secondary path {
       stroke-width: 6.4;
     }
+    @keyframes trip-seg-flow-desktop {
+      from { stroke-dashoffset: 0; }
+      to   { stroke-dashoffset: -40; }
+    }
+    @keyframes trip-seg-flow-mobile {
+      from { stroke-dashoffset: 0; }
+      to   { stroke-dashoffset: -56; }
+    }
     .trip-seg-glow {
       stroke-width: 15;
     }
@@ -143,6 +151,7 @@
       stroke: #ffffff;
       stroke-width: 3.2;
       stroke-dasharray: 12 28;
+      animation: trip-seg-flow-desktop 1.1s linear infinite;
     }
     .trip-seg-chevron-halo {
       stroke-width: 7.5;
@@ -302,6 +311,7 @@
       .trip-seg-flow {
         stroke-width: 6.2;
         stroke-dasharray: 16 40;
+        animation-name: trip-seg-flow-mobile;
       }
       .trip-seg-chevron-halo {
         stroke-width: 13;
