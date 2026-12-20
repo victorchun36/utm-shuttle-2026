@@ -194,6 +194,10 @@
       text-align: center;
       color: var(--foreground);
     }
+    .stops-strip.is-compact .stops-lbl {
+      font-size: 11px;
+      line-height: 13px;
+    }
     .panel-heading {
       font-size: 16px;
       line-height: 1.4;
@@ -3887,27 +3891,31 @@
         const n = stops.length;
         if (!n) return null;
         const R = STOPS_BEND_R;
-        const usable = Math.max(STOPS_STEP, innerW - STOPS_PAD * 2);
-        const perRowMax = Math.max(1, Math.floor(usable / STOPS_STEP) + 1);
+        const compact = innerW < 480;
+        const step = compact ? Math.max(60, Math.min(84, Math.floor((innerW - 12) / 4))) : STOPS_STEP;
+        const labelW = compact ? Math.min(80, step - 4) : STOPS_LABEL_W;
+        const pad = compact ? Math.round(labelW / 2) + 2 : STOPS_PAD;
+        const usable = Math.max(step, innerW - pad * 2);
+        const perRowMax = Math.max(1, Math.min(compact ? 4 : 99, Math.floor(usable / step) + 1));
         const rowCount = Math.max(1, Math.ceil(n / perRowMax));
         const base = Math.floor(n / rowCount);
         const extra = n % rowCount;
-        const rowGap = STOPS_STEP - R * (Math.PI - 2);
+        const rowGap = step - R * (Math.PI - 2);
         const rows = [];
-        let curX = STOPS_PAD;
+        let curX = pad;
         for (let r = 0; r < rowCount; r++) {
           const m = base + (r < extra ? 1 : 0);
           const xs = [];
-          for (let j = 0; j < m; j++) xs.push(r % 2 === 0 ? curX + j * STOPS_STEP : curX - j * STOPS_STEP);
+          for (let j = 0; j < m; j++) xs.push(r % 2 === 0 ? curX + j * step : curX - j * step);
           curX = xs[xs.length - 1];
           rows.push(xs);
         }
-        const width = Math.max(...rows.map((xs) => Math.max(...xs))) + STOPS_PAD;
+        const width = Math.max(...rows.map((xs) => Math.max(...xs))) + pad;
 
         const scroll = document.createElement("div");
         scroll.id = "stops-strip-scroll";
         const strip = document.createElement("div");
-        strip.className = "stops-strip";
+        strip.className = compact ? "stops-strip is-compact" : "stops-strip";
         strip.style.width = Math.round(width) + "px";
         scroll.appendChild(strip);
 
@@ -3921,7 +3929,7 @@
             const lbl = document.createElement("span");
             lbl.className = "stops-lbl";
             lbl.style.left = xs[j] + "px";
-            lbl.style.width = STOPS_LABEL_W + "px";
+            lbl.style.width = labelW + "px";
             lbl.textContent = stopFullName(stops[k]);
             strip.appendChild(lbl);
             labels.push(lbl);
@@ -3943,7 +3951,10 @@
         }
         const ys = new Array(rows.length).fill(0);
         ys[0] = 4 + STOPS_LABEL_GAP + rowAbove[0];
-        for (let r = 1; r < rows.length; r++) ys[r] = ys[0] + r * rowGap;
+        for (let r = 1; r < rows.length; r++) {
+          const need = rowBelow[r - 1] + rowAbove[r] + STOPS_LABEL_GAP * 2 + 4;
+          ys[r] = ys[r - 1] + (compact ? Math.max(rowGap, need) : rowGap);
+        }
         k = 0;
         for (let r = 0; r < rows.length; r++) {
           for (let j = 0; j < rows[r].length; j++) {
