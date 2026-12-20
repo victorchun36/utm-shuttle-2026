@@ -191,7 +191,7 @@
       transform: translateX(-50%);
       font-size: 12px;
       line-height: 14px;
-      white-space: nowrap;
+      text-align: center;
       color: var(--foreground);
     }
     .panel-heading {
@@ -3839,22 +3839,60 @@
         }
       }
 
-      const STOPS_STEP = 96;
-      const STOPS_PAD = 52;
+      const STOPS_STEP = 120;
+      const STOPS_PAD = 56;
+      const STOPS_LABEL_W = 108;
+      const STOPS_LABEL_GAP = 10;
       const STOPS_BEND_R = 10;
-      const STOPS_LINE_Y = 32;
+      const STOP_FULL_NAMES = {
+        "KP (U7)": "Kolej Perdana",
+        "Scholar's Inn": "Scholar's Inn",
+        "KTC": "Kolej Tuanku Canselor",
+        "UTM-i": "UTM International Office",
+        "FKE (P19a)": "Faculty of Electrical Engineering",
+        "C24": "Block C24",
+        "D05": "Block D05",
+        "C07": "Block C07",
+        "CP": "Center Point",
+        "Arked Lestari": "Arked Lestari",
+        "K9/K10": "Kolej 9 & 10",
+        "Cluster (T02–T08)": "Science & Management Cluster",
+        "FKA": "Faculty of Civil Engineering",
+        "N28": "Faculty of Computing",
+        "N24": "Block N24",
+        "FKT (N29)": "Faculty of Chemical & Energy Engineering",
+        "P19": "Block P19",
+        "KDOJ": "Kolej Dato' Onn Jaafar",
+        "KLG": "KLG",
+        "KDSE": "Kolej Datin Seri Endon",
+        "PKU": "Pusat Kesihatan Universiti",
+        "UTM's Orchard": "UTM's Orchard",
+        "KTF/KRP": "Kolej Tun Fatimah / Kolej Rahman Putra",
+        "Arked Meranti": "Arked Meranti",
+        "Student Mall": "Student Mall",
+        "KTR (K01)": "Kolej Tun Razak",
+        "KTHO": "Kolej Tun Hussein Onn",
+        "KTDI": "Kolej Tun Dr Ismail",
+        "L51": "Block L51",
+        "Cengal": "Arked Cengal",
+        "Tmn U (V01)": "Taman Universiti"
+      };
 
-      function buildStopsStrip(info, zColor, innerW) {
+      function stopFullName(stop) {
+        return STOP_FULL_NAMES[stop] || stop;
+      }
+
+      function buildStopsStrip(info, zColor, innerW, container) {
         const stops = info.stops || [];
         const n = stops.length;
-        if (!n) return "";
+        if (!n) return null;
         const R = STOPS_BEND_R;
         const usable = Math.max(STOPS_STEP, innerW - STOPS_PAD * 2);
         const perRowMax = Math.max(1, Math.floor(usable / STOPS_STEP) + 1);
         const rowCount = Math.max(1, Math.ceil(n / perRowMax));
         const base = Math.floor(n / rowCount);
         const extra = n % rowCount;
-        const rowGap = STOPS_STEP - Math.PI * R;
+        const rowGap = STOPS_STEP - R * (Math.PI - 2);
         const rows = [];
         let curX = STOPS_PAD;
         for (let r = 0; r < rowCount; r++) {
@@ -3862,42 +3900,109 @@
           const xs = [];
           for (let j = 0; j < m; j++) xs.push(r % 2 === 0 ? curX + j * STOPS_STEP : curX - j * STOPS_STEP);
           curX = xs[xs.length - 1];
-          rows.push({ xs, y: STOPS_LINE_Y + r * rowGap });
+          rows.push(xs);
         }
-        let d = `M ${rows[0].xs[0]} ${rows[0].y}`;
-        const dots = [];
+        const width = Math.max(...rows.map((xs) => Math.max(...xs))) + STOPS_PAD;
+
+        const scroll = document.createElement("div");
+        scroll.id = "stops-strip-scroll";
+        const strip = document.createElement("div");
+        strip.className = "stops-strip";
+        strip.style.width = Math.round(width) + "px";
+        scroll.appendChild(strip);
+
         const labels = [];
+        const seamFlags = [];
         let k = 0;
-        for (let r = 0; r < rowCount; r++) {
-          const xs = rows[r].xs;
-          const y = rows[r].y;
+        for (let r = 0; r < rows.length; r++) {
+          const xs = rows[r];
+          for (let j = 0; j < xs.length; j++) {
+            const above = r < rows.length - 1 && j === xs.length - 1;
+            const lbl = document.createElement("span");
+            lbl.className = "stops-lbl";
+            lbl.style.left = xs[j] + "px";
+            lbl.style.width = STOPS_LABEL_W + "px";
+            lbl.textContent = stopFullName(stops[k]);
+            strip.appendChild(lbl);
+            labels.push(lbl);
+            seamFlags.push(above);
+            k++;
+          }
+        }
+        container.appendChild(scroll);
+        const heights = labels.map((l) => l.offsetHeight || 14);
+        const rowAbove = new Array(rows.length).fill(0);
+        const rowBelow = new Array(rows.length).fill(0);
+        k = 0;
+        for (let r = 0; r < rows.length; r++) {
+          for (let j = 0; j < rows[r].length; j++) {
+            if (seamFlags[k]) rowAbove[r] = Math.max(rowAbove[r], heights[k]);
+            else rowBelow[r] = Math.max(rowBelow[r], heights[k]);
+            k++;
+          }
+        }
+        const ys = new Array(rows.length).fill(0);
+        ys[0] = 4 + STOPS_LABEL_GAP + rowAbove[0];
+        for (let r = 1; r < rows.length; r++) ys[r] = ys[0] + r * rowGap;
+        k = 0;
+        for (let r = 0; r < rows.length; r++) {
+          for (let j = 0; j < rows[r].length; j++) {
+            labels[k].style.top = (seamFlags[k] ? ys[r] - STOPS_LABEL_GAP - heights[k] : ys[r] + STOPS_LABEL_GAP) + "px";
+            k++;
+          }
+        }
+
+        const height = ys[rows.length - 1] + STOPS_LABEL_GAP + rowBelow[rows.length - 1] + 6;
+        const svgNS = "http://www.w3.org/2000/svg";
+        const svg = document.createElementNS(svgNS, "svg");
+        svg.setAttribute("width", Math.round(width));
+        svg.setAttribute("height", Math.round(height));
+        svg.setAttribute("aria-hidden", "true");
+        svg.style.position = "absolute";
+        svg.style.left = "0";
+        svg.style.top = "0";
+        svg.style.overflow = "visible";
+        let d = `M ${rows[0][0]} ${ys[0]}`;
+        for (let r = 0; r < rows.length; r++) {
+          const xs = rows[r];
+          const y = ys[r];
           d += ` L ${xs[xs.length - 1]} ${y}`;
-          if (r < rowCount - 1) {
+          if (r < rows.length - 1) {
             const xe = xs[xs.length - 1];
-            const yn = y + rowGap;
+            const yn = ys[r + 1];
             if (r % 2 === 0) {
               d += ` A ${R} ${R} 0 0 1 ${xe + R} ${y + R} V ${yn - R} A ${R} ${R} 0 0 1 ${xe} ${yn}`;
             } else {
               d += ` A ${R} ${R} 0 0 0 ${xe - R} ${y + R} V ${yn - R} A ${R} ${R} 0 0 0 ${xe} ${yn}`;
             }
           }
-          for (let j = 0; j < xs.length; j++) {
-            const x = xs[j];
+        }
+        const pathEl = document.createElementNS(svgNS, "path");
+        pathEl.setAttribute("d", d);
+        pathEl.setAttribute("fill", "none");
+        pathEl.setAttribute("stroke", zColor);
+        pathEl.setAttribute("stroke-width", "3");
+        pathEl.setAttribute("stroke-linecap", "round");
+        pathEl.setAttribute("stroke-linejoin", "round");
+        svg.appendChild(pathEl);
+        k = 0;
+        for (let r = 0; r < rows.length; r++) {
+          for (let j = 0; j < rows[r].length; j++) {
             const isTerminal = k === 0 || k === n - 1;
-            const rr = isTerminal ? 7 : 5;
-            dots.push(`<circle cx="${x}" cy="${y}" r="${rr}" fill="${isTerminal ? zColor : "#ffffff"}" stroke="${zColor}" stroke-width="2"/>`);
-            const seam = r < rowCount - 1 && j === xs.length - 1;
-            labels.push(`<span class="stops-lbl" style="left:${x}px;top:${seam ? y - 26 : y + 10}px;">${escapeHtml(stops[k])}</span>`);
+            const c = document.createElementNS(svgNS, "circle");
+            c.setAttribute("cx", rows[r][j]);
+            c.setAttribute("cy", ys[r]);
+            c.setAttribute("r", isTerminal ? 7 : 5);
+            c.setAttribute("fill", isTerminal ? zColor : "#ffffff");
+            c.setAttribute("stroke", zColor);
+            c.setAttribute("stroke-width", "2");
+            svg.appendChild(c);
             k++;
           }
         }
-        const rowEnds = rows.map((row) => Math.max(...row.xs));
-        const width = Math.max(...rowEnds) + STOPS_PAD;
-        const height = (rowCount - 1) * rowGap + STOPS_LINE_Y + 26;
-        return `<div id="stops-strip-scroll"><div class="stops-strip" style="width:${Math.round(width)}px;height:${Math.round(height)}px;">`
-          + `<svg width="${Math.round(width)}" height="${Math.round(height)}" style="position:absolute;left:0;top:0;overflow:visible;" aria-hidden="true">`
-          + `<path d="${d}" fill="none" stroke="${zColor}" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>${dots.join("")}</svg>`
-          + `${labels.join("")}</div></div>`;
+        strip.style.height = Math.round(height) + "px";
+        strip.insertBefore(svg, strip.firstChild);
+        return scroll;
       }
 
       function paintRouteInfo(info, zColor) {
@@ -3905,8 +4010,13 @@
         const key = `${state.zone}|${innerW}|${zColor}`;
         if (key === lastRouteInfoKey) return;
         lastRouteInfoKey = key;
-        routeInfo.innerHTML = `<div class="panel-heading">Terminals &amp; Stops</div>`
-          + buildStopsStrip(info, zColor, innerW);
+        routeInfo.textContent = "";
+        const titleEl = document.createElement("div");
+        titleEl.className = "panel-heading";
+        titleEl.textContent = "Terminals & Stops";
+        routeInfo.appendChild(titleEl);
+        const strip = buildStopsStrip(info, zColor, innerW, routeInfo);
+        if (strip) routeInfo.appendChild(strip);
       }
 
       function renderRouteInfo(ctx) {
