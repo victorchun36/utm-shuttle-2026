@@ -3709,7 +3709,7 @@
           routePlannerCard.style.borderLeftColor = color;
         };
 
-        const walkIconSvg = `<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" class="text-blue-600 shrink-0" aria-hidden="true"><circle cx="13" cy="4.5" r="2"></circle><path d="M10 21l2-6-3-3 2-4 3 2 3-1"></path><path d="M15 21l-1.5-5"></path><path d="M8 12l-2 3"></path></svg>`;
+        const walkIconSvg = `<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" class="shrink-0" aria-hidden="true"><circle cx="13" cy="4.5" r="2"></circle><path d="M10 21l2-6-3-3 2-4 3 2 3-1"></path><path d="M15 21l-1.5-5"></path><path d="M8 12l-2 3"></path></svg>`;
 
         if (geo.status === "locating" || geo.status === "idle") {
           setAccent("#2563eb");
@@ -3778,24 +3778,27 @@
         let rightHtml = "";
 
         const dShort = dest.short || dest.name;
+        const stepSep = `<svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" class="text-[var(--placeholder)] shrink-0" aria-hidden="true"><polyline points="9 6 15 12 9 18"></polyline></svg>`;
         const renderNode = (dotCls, label, isStrong = true) => {
           const textCls = isStrong
             ? "text-[12.5px] font-bold text-[var(--foreground)]"
             : "text-[11px] font-semibold text-[var(--muted-foreground)]";
           return `<span class="inline-flex items-center gap-1 whitespace-nowrap"><span class="w-2 h-2 rounded-full shrink-0 ${dotCls}"></span><span class="${textCls}">${escapeHtml(label)}</span></span>`;
         };
+        const youNode = renderNode("bg-blue-600 ring-2 ring-blue-600/20", "You", false);
+        const destNode = renderNode("bg-[#d90429] ring-2 ring-[#d90429]/20", dShort, true);
         const renderWalkStep = (distM) =>
-          `<span class="inline-flex items-center gap-1 text-[11px] font-semibold text-blue-600 whitespace-nowrap"><span class="w-2.5 border-t-[1.5px] border-dashed border-blue-500/70"></span><span class="inline-flex items-center gap-0.5">${walkIconSvg}${distM > 25 ? `<span>${formatMeters(distM)}</span>` : ""}</span><span class="w-2.5 border-t-[1.5px] border-dashed border-blue-500/70"></span></span>`;
-        const renderBusHop = (leg, lIdx, isMulti) => {
-          const zColor = (zoneCfg[leg.zone] && zoneCfg[leg.zone].color) || "var(--primary)";
-          return `<span class="inline-flex items-center gap-1 whitespace-nowrap"><span class="w-2 h-[2px] rounded-full opacity-55" style="background-color:${zColor};"></span>${renderBusBadge(leg, lIdx, isMulti)}<svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="${zColor}" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" class="opacity-75 -ml-0.5 shrink-0" aria-hidden="true"><polyline points="9 6 15 12 9 18"></polyline></svg></span>`;
-        };
+          `<span style="background-color:#2563eb;color:#ffffff;" class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-xs font-bold leading-none whitespace-nowrap shadow-sm">${walkIconSvg}${distM > 25 ? `<span>${formatMeters(distM)}</span>` : ""}</span>`;
         const buildEndSteps = (lastLeg) => {
           if (!lastLeg || lastLeg.alightIdx === state.destLocIdx) {
-            return renderNode("bg-[#d90429] ring-2 ring-[#d90429]/20", dShort, true);
+            return [destNode];
           }
           const aShort = LOCATIONS[lastLeg.alightIdx].short || LOCATIONS[lastLeg.alightIdx].name;
-          return `${renderNode("bg-[var(--table-header)]", aShort, true)}${renderWalkStep(opt.alightDistM)}${renderNode("bg-[#d90429] ring-2 ring-[#d90429]/20", dShort, true)}`;
+          return [
+            renderNode("bg-[var(--table-header)] ring-2 ring-[#6b0f1a]/20", aShort, true),
+            renderWalkStep(opt.alightDistM),
+            destNode
+          ];
         };
 
         if (opt.type === "arrived") {
@@ -3804,7 +3807,7 @@
           rightHtml = `<span class="font-mono tabular-nums text-xs font-semibold text-[var(--muted-foreground)] whitespace-nowrap">${formatMeters(opt.boardDistM)}</span>`;
         } else if (opt.type === "walk") {
           setAccent("#2563eb");
-          leftHtml = `<div class="flex flex-wrap items-center gap-x-1.5 gap-y-1.5 leading-snug">${renderNode("bg-blue-600 ring-2 ring-blue-600/20", "You", false)}${renderWalkStep(opt.boardDistM)}${renderNode("bg-[#d90429] ring-2 ring-[#d90429]/20", dShort, true)}</div>`;
+          leftHtml = `<div class="flex flex-wrap items-center gap-x-1.5 gap-y-1.5 leading-snug">${[youNode, renderWalkStep(opt.boardDistM), destNode].join(stepSep)}</div>`;
           rightHtml = "";
         } else if (opt.type === "direct") {
           const leg = opt.legs[0];
@@ -3812,9 +3815,16 @@
           const zColor = zInfo ? zInfo.color : "var(--primary)";
           setAccent(zColor);
           const bShort = LOCATIONS[leg.boardIdx].short || LOCATIONS[leg.boardIdx].name;
+          const steps = [
+            youNode,
+            renderWalkStep(opt.boardDistM),
+            renderNode("bg-[#15803d] ring-2 ring-[#15803d]/20", bShort, true),
+            renderBusBadge(leg, 0, false),
+            ...buildEndSteps(leg)
+          ];
           leftHtml = `
             <div class="flex flex-wrap items-center gap-x-1.5 gap-y-1.5 leading-snug">
-              ${renderNode("bg-blue-600 ring-2 ring-blue-600/20", "You", false)}${renderWalkStep(opt.boardDistM)}${renderNode("bg-[#15803d]", bShort, true)}${renderBusHop(leg, 0, false)}${buildEndSteps(leg)}
+              ${steps.join(stepSep)}
             </div>`;
           rightHtml = !leg.hasDeparture
             ? `<span class="text-[11px] font-semibold text-amber-700 whitespace-nowrap shrink-0">No more buses</span>`
@@ -3829,9 +3839,18 @@
           setAccent(focusColor);
           const bShort = LOCATIONS[leg1.boardIdx].short || LOCATIONS[leg1.boardIdx].name;
           const tShort = LOCATIONS[opt.transferStopIdx].short || LOCATIONS[opt.transferStopIdx].name;
+          const steps = [
+            youNode,
+            renderWalkStep(opt.boardDistM),
+            renderNode("bg-[#15803d] ring-2 ring-[#15803d]/20", bShort, true),
+            renderBusBadge(leg1, 0, true),
+            renderNode("bg-[#d97706] ring-2 ring-[#d97706]/20", tShort, true),
+            renderBusBadge(leg2, 1, true),
+            ...buildEndSteps(leg2)
+          ];
           leftHtml = `
             <div class="flex flex-wrap items-center gap-x-1.5 gap-y-1.5 leading-snug">
-              ${renderNode("bg-blue-600 ring-2 ring-blue-600/20", "You", false)}${renderWalkStep(opt.boardDistM)}${renderNode("bg-[#15803d]", bShort, true)}${renderBusHop(leg1, 0, true)}${renderNode("bg-[#d97706]", tShort, true)}${renderBusHop(leg2, 1, true)}${buildEndSteps(leg2)}
+              ${steps.join(stepSep)}
             </div>`;
           rightHtml = !leg1.hasDeparture
             ? `<span class="text-[11px] font-semibold text-amber-700 whitespace-nowrap shrink-0">No more buses</span>`
