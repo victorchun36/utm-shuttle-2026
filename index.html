@@ -9,7 +9,7 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <meta name="author" content="Victor Chun" />
   <meta name="copyright" content="Copyright (c) 2026 Victor Chun" />
   <link rel="author" href="https://github.com/victorchun36" />
@@ -203,30 +203,92 @@
       scrollbar-width: none;
       -ms-overflow-style: none;
     }
+    /* Map-First Full-Bleed Canvas & Apple Frosted Materials */
+    html,
+    body {
+      height: 100%;
+      overflow: hidden;
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "SF Pro Display", "Helvetica Neue", system-ui, sans-serif;
+    }
+    .apple-glass {
+      background-color: rgba(255, 255, 255, 0.86);
+      -webkit-backdrop-filter: saturate(180%) blur(20px);
+      backdrop-filter: saturate(180%) blur(20px);
+      border: 1px solid rgba(17, 24, 39, 0.08);
+      box-shadow: 0 4px 20px rgba(17, 24, 39, 0.10), 0 1px 2px rgba(17, 24, 39, 0.05);
+    }
+    .apple-glass-strong {
+      background-color: rgba(255, 255, 255, 0.94);
+      -webkit-backdrop-filter: saturate(180%) blur(24px);
+      backdrop-filter: saturate(180%) blur(24px);
+      border: 1px solid rgba(17, 24, 39, 0.09);
+      box-shadow: 0 12px 32px rgba(17, 24, 39, 0.15), 0 2px 6px rgba(17, 24, 39, 0.06);
+    }
+    @supports not (backdrop-filter: blur(1px)) {
+      .apple-glass {
+        background-color: rgba(255, 255, 255, 0.96);
+      }
+      .apple-glass-strong {
+        background-color: rgba(255, 255, 255, 0.98);
+      }
+    }
     #routes-bar-row::-webkit-scrollbar,
-    .trip-tabs::-webkit-scrollbar {
+    .trip-tabs::-webkit-scrollbar,
+    .quick-places-row::-webkit-scrollbar {
       display: none;
     }
-    .trip-tabs {
+    .trip-tabs,
+    .quick-places-row {
       scrollbar-width: none;
       -ms-overflow-style: none;
     }
 
-    /* Compact smart-framed map viewport (both desktop & mobile) */
+    /* Full-bleed map viewport + floating Apple Maps right-side controls */
+    #map-canvas {
+      position: fixed;
+      inset: 0;
+      z-index: 0;
+      background-color: #f1f3f4;
+      overflow: hidden;
+    }
+    #map-scroll,
     #map-fit {
-      height: clamp(240px, 38vh, 340px);
+      width: 100%;
+      height: 100%;
     }
     #utm-map {
       touch-action: none;
     }
+    #map-controls {
+      position: fixed;
+      right: max(12px, env(safe-area-inset-right));
+      bottom: calc(var(--drawer-peek, 140px) + 14px);
+      z-index: 25;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 10px;
+      transition: bottom 0.24s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    #loc-dropdown {
+      max-height: min(360px, max(160px, calc(100dvh - var(--drawer-peek, 140px) - 88px)));
+    }
     #map-zoom-controls {
       display: flex;
     }
-    @media (max-width: 639px) {
-      #map-fit {
-        min-width: 0;
-        height: clamp(195px, 31dvh, 250px);
+    @keyframes locate-pulse {
+      0%, 100% { opacity: 1; transform: scale(1); }
+      50% { opacity: 0.45; transform: scale(0.92); }
+    }
+    #map-locate-btn.is-locating svg {
+      animation: locate-pulse 1.1s ease-in-out infinite;
+    }
+    @media (hover: none) and (pointer: coarse), (max-width: 639px) {
+      #map-zoom-controls {
+        display: none;
       }
+    }
+    @media (max-width: 639px) {
       /* mobile map is ~0.2x scale: thicken route strokes so they stay visible (6.3 -> ~1.3px otherwise) */
       .route-track path {
         stroke-width: 12;
@@ -263,54 +325,17 @@
         height: 44px;
         font-size: 16px;
       }
-      #map-locate-btn {
-        height: 44px;
-        font-size: 14px;
-      }
     }
   </style>
 </head>
-<body class="theme-light bg-[var(--background)] text-[var(--foreground)] antialiased m-0 p-0">
-  <div id="page-shell" class="max-w-6xl mx-auto px-3 sm:px-6 py-3 sm:py-4 space-y-2.5 sm:space-y-3">
+<body class="theme-light bg-[#f1f3f4] text-[var(--foreground)] antialiased m-0 p-0">
+  <div id="page-shell" class="relative w-full h-[100dvh] overflow-hidden">
 
-    <!-- Minimalist Header -->
-    <header class="border-b border-[var(--border)] pb-2">
-      <h1 class="text-lg sm:text-2xl font-bold tracking-tight text-[var(--primary)]">UTM Shuttle Bus · 2026/2027</h1>
-    </header>
-
-    <!-- TOP: Location Search + My Location + Compact Optimal Route Strip + Map -->
-    <section class="space-y-2.5">
-      <div class="relative w-full md:w-3/4 mx-auto flex items-center justify-end gap-2">
-        <div class="relative flex-1 sm:flex-none sm:w-80 min-w-0">
-          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" class="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-[var(--primary)] opacity-75">
-            <circle cx="11" cy="11" r="7.5"></circle>
-            <line x1="20" y1="20" x2="16.4" y2="16.4"></line>
-          </svg>
-          <input id="loc-search" type="text" autocomplete="off" aria-label="Where to?" placeholder="Where to? Library, N28..." class="bg-[var(--card)] border border-[var(--primary)]/40 ring-1 ring-[var(--primary)]/10 shadow-sm text-[var(--foreground)] placeholder:text-[var(--placeholder)] text-xs rounded-lg pl-9 pr-8 py-1.5 w-full focus:outline-none focus:ring-2 focus:ring-[var(--primary)]" />
-          <button id="loc-clear" type="button" aria-label="Clear destination" class="hidden absolute right-2 top-1/2 -translate-y-1/2 w-5 h-5 flex items-center justify-center text-xs text-[var(--muted-foreground)] hover:text-[var(--foreground)]">✕</button>
-        </div>
-        <button id="map-locate-btn" type="button" aria-label="Center on my location" title="My Location" class="shrink-0 inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold border border-[var(--border)] bg-[var(--card)] shadow-sm text-[var(--primary)] hover:bg-[var(--content)] transition whitespace-nowrap">
-          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <circle cx="12" cy="12" r="3.5"></circle>
-            <circle cx="12" cy="12" r="8"></circle>
-            <line x1="12" y1="2" x2="12" y2="4.5"></line>
-            <line x1="12" y1="19.5" x2="12" y2="22"></line>
-            <line x1="2" y1="12" x2="4.5" y2="12"></line>
-            <line x1="19.5" y1="12" x2="22" y2="12"></line>
-          </svg>
-          <span>My Location</span>
-        </button>
-        <div id="loc-dropdown" class="hidden absolute left-0 sm:left-auto sm:right-0 top-full mt-1.5 w-full sm:w-96 z-30 bg-[var(--card)] border border-[var(--border)] rounded-xl shadow-lg overflow-hidden max-h-80 overflow-y-auto"></div>
-      </div>
-
-      <!-- Minimalist Optimal Route Strip (hidden until a destination is chosen) -->
-      <div id="route-planner-card" class="hidden w-full md:w-3/4 mx-auto bg-[var(--card)] border border-[var(--border)] rounded-xl shadow-sm overflow-hidden" aria-live="polite"></div>
-
-      <div class="w-full md:w-3/4 mx-auto bg-[var(--card)] border border-[var(--border)] rounded-xl shadow-sm overflow-hidden">
-        <div class="relative bg-[#f1f3f4]">
-          <div id="map-scroll" class="overflow-hidden">
-            <div id="map-fit" class="w-full">
-              <svg id="utm-map" viewBox="0 0 1800 1611" preserveAspectRatio="xMidYMid meet" role="group" aria-label="UTM Shuttle Bus Route Map (Weekdays)" class="w-full h-full block select-none" xmlns="http://www.w3.org/2000/svg">
+    <!-- FULL-BLEED MAP CANVAS (Map-First) -->
+    <div id="map-canvas">
+      <div id="map-scroll" class="overflow-hidden">
+        <div id="map-fit">
+          <svg id="utm-map" viewBox="0 0 1800 1611" preserveAspectRatio="xMidYMid meet" role="group" aria-label="UTM Shuttle Bus Route Map (Weekdays)" class="w-full h-full block select-none" xmlns="http://www.w3.org/2000/svg">
 
               <!-- 1. Real GPS Google-Style Campus Basemap -->
               <g id="layer-base">
@@ -473,23 +498,57 @@
               <!-- 5. Location Search 2-Flash Beacon Layer -->
               <g id="layer-ping" pointer-events="none"></g>
 
-              </svg>
-            </div>
-          </div>
-          <div id="map-zoom-controls" class="absolute right-2.5 bottom-2.5 z-20 flex-col gap-1.5">
-            <button id="map-zoom-in" type="button" aria-label="Zoom in" class="w-8 h-8 sm:w-9 sm:h-9 rounded-lg bg-[var(--card)]/90 backdrop-blur-sm border border-[var(--border)] shadow-sm text-lg font-bold text-[var(--primary)] hover:bg-[var(--card)] transition flex items-center justify-center">+</button>
-            <button id="map-zoom-out" type="button" aria-label="Zoom out" class="w-8 h-8 sm:w-9 sm:h-9 rounded-lg bg-[var(--card)]/90 backdrop-blur-sm border border-[var(--border)] shadow-sm text-lg font-bold text-[var(--primary)] hover:bg-[var(--card)] transition flex items-center justify-center">−</button>
-          </div>
+          </svg>
         </div>
       </div>
-    </section>
+    </div>
+
+    <!-- FLOATING TOP HUD: Frosted Search Pill + Quick-Access Popular Places + Optimal Route Card -->
+    <div id="map-top-hud" class="fixed top-0 inset-x-0 z-30 pointer-events-none px-3 sm:px-4" style="padding-top: max(12px, env(safe-area-inset-top));">
+      <div id="map-top-hud-inner" class="w-full max-w-md sm:max-w-lg mx-auto space-y-2">
+        <div id="loc-search-wrap" class="relative z-20 pointer-events-auto">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" class="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 z-10 text-[var(--muted-foreground)]">
+            <circle cx="11" cy="11" r="7.5"></circle>
+            <line x1="20" y1="20" x2="16.4" y2="16.4"></line>
+          </svg>
+          <input id="loc-search" type="text" autocomplete="off" aria-label="Where to?" placeholder="Where to? Library, N28, KTDI…" class="apple-glass w-full h-11 rounded-full pl-10 pr-10 text-[15px] sm:text-sm font-medium text-[var(--foreground)] placeholder:text-[var(--muted-foreground)]/75 focus:outline-none focus:ring-2 focus:ring-[var(--primary)]/45 transition" />
+          <button id="loc-clear" type="button" aria-label="Clear destination" class="hidden absolute right-2.5 top-1/2 -translate-y-1/2 z-10 w-6 h-6 rounded-full bg-black/[0.08] hover:bg-black/[0.15] flex items-center justify-center text-[11px] font-bold text-[var(--muted-foreground)] transition">✕</button>
+          <div id="loc-dropdown" class="hidden absolute inset-x-0 top-full mt-2 z-40 apple-glass-strong rounded-2xl overflow-hidden overflow-y-auto"></div>
+        </div>
+
+        <!-- Quick-Access Popular Places (1-tap onboarding; hides when destination is active) -->
+        <div id="quick-places" aria-label="Popular destinations" class="quick-places-row relative z-10 pointer-events-auto flex items-center gap-1.5 overflow-x-auto whitespace-nowrap py-0.5 -mx-3 px-3 sm:mx-0 sm:px-0">
+          <!-- Populated by JS -->
+        </div>
+
+        <!-- Floating Optimal Route Card (hidden until a destination is chosen) -->
+        <div id="route-planner-card" class="hidden relative z-10 pointer-events-auto apple-glass-strong rounded-2xl overflow-hidden" aria-live="polite"></div>
+      </div>
+    </div>
+
+    <!-- FLOATING MAP CONTROLS: Circular My Location + Grouped Zoom (desktop/non-touch) -->
+    <div id="map-controls">
+      <button id="map-locate-btn" type="button" aria-label="Center on my location" title="My Location" class="w-11 h-11 rounded-full apple-glass flex items-center justify-center text-[var(--primary)] hover:bg-white active:scale-95 transition">
+        <svg id="map-locate-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <circle id="map-locate-core" cx="12" cy="12" r="3.5" fill="none"></circle>
+          <circle cx="12" cy="12" r="8"></circle>
+          <line x1="12" y1="2" x2="12" y2="4.5"></line>
+          <line x1="12" y1="19.5" x2="12" y2="22"></line>
+          <line x1="2" y1="12" x2="4.5" y2="12"></line>
+          <line x1="19.5" y1="12" x2="22" y2="12"></line>
+        </svg>
+      </button>
+      <div id="map-zoom-controls" class="flex-col apple-glass rounded-2xl overflow-hidden divide-y divide-black/[0.08]">
+        <button id="map-zoom-in" type="button" aria-label="Zoom in" class="w-10 h-10 text-lg font-medium text-[var(--foreground)] hover:bg-black/[0.04] active:bg-black/[0.08] transition flex items-center justify-center">+</button>
+        <button id="map-zoom-out" type="button" aria-label="Zoom out" class="w-10 h-10 text-lg font-medium text-[var(--foreground)] hover:bg-black/[0.04] active:bg-black/[0.08] transition flex items-center justify-center">−</button>
+      </div>
+    </div>
 
     <!-- BOTTOM: Bottom-sheet drawer — the maroon Routes bar is the handle -->
     <div id="schedule-drawer" class="fixed inset-x-0 top-2 bottom-0 z-40 flex flex-col overflow-hidden rounded-t-2xl bg-[var(--background)] shadow-[0_-10px_30px_rgba(0,0,0,0.18)]" style="transform: translateY(calc(100% - 52px));">
       <div id="routes-block" class="shrink-0 bg-[var(--card)] border border-b-0 border-[var(--border)] rounded-t-2xl overflow-hidden">
         <div id="drawer-handle" class="bg-[var(--table-header)] text-[var(--primary-foreground)] cursor-grab select-none" role="button" aria-expanded="false" aria-controls="drawer-content">
-          <div id="routes-grip-row" class="flex flex-col items-center justify-center gap-1 pt-2.5 pb-1.5 touch-none">
-            <span id="routes-bar-grip" aria-hidden="true" class="w-12 h-1.5 rounded-full bg-white/75"></span>
+          <div id="routes-grip-row" class="flex flex-col items-center justify-center pt-2 pb-1 touch-none">
             <span id="drawer-cue" class="inline-flex items-center gap-1 text-[10px] font-medium tracking-wide text-white/75 leading-none">
               <svg id="drawer-cue-arrow" width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" class="transition-transform duration-200" aria-hidden="true"><polyline points="18 15 12 9 6 15"></polyline></svg>
               <span id="drawer-cue-text">Pull up for timetable</span>
@@ -527,8 +586,9 @@
               <li>- Public holidays &amp; special holidays</li>
               <li>- Semester breaks</li>
             </ul>
-            <div class="pt-2">
+            <div class="pt-2 flex items-center justify-between gap-2 flex-wrap">
               <button id="poster-open-btn" type="button" class="text-[var(--primary)] font-semibold text-xs hover:underline focus:outline-none focus:ring-1 focus:ring-[var(--primary)] rounded">Official Schedule Reference</button>
+              <span class="text-[11px] font-medium text-[var(--muted-foreground)]/75">UTM Shuttle Bus · 2026/2027</span>
             </div>
           </div>
         </footer>
@@ -1097,6 +1157,50 @@
         "School of Graduate Studies (SPS / F54)"
       ].map((n) => LOC_NAME_TO_IDX.get(n)).filter((i) => i !== undefined);
 
+      const QUICK_ACCESS_PLACES = [
+        {
+          name: "Perpustakaan Sultanah Zanariah (PSZ)",
+          label: "PSZ Library",
+          icon: `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" class="shrink-0 text-[var(--primary)]" aria-hidden="true"><path d="M2 4h7a3 3 0 0 1 3 3v13a2 2 0 0 0-2-2H2z"></path><path d="M22 4h-7a3 3 0 0 0-3 3v13a2 2 0 0 1 2-2h8z"></path></svg>`
+        },
+        {
+          name: "N28",
+          label: "N28",
+          icon: `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" class="shrink-0 text-[var(--primary)]" aria-hidden="true"><rect x="3" y="4" width="18" height="12" rx="2"></rect><path d="M2 20h20"></path></svg>`
+        },
+        {
+          name: "Center Point (CP / FABU)",
+          label: "Center Point",
+          icon: `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" class="shrink-0 text-[var(--primary)]" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><polygon points="16 8 14 14 8 16 10 10 16 8"></polygon></svg>`
+        },
+        {
+          name: "KTDI",
+          label: "KTDI",
+          icon: `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" class="shrink-0 text-[var(--primary)]" aria-hidden="true"><path d="M3 10.5L12 3l9 7.5"></path><path d="M5 9.5V20h14V9.5"></path></svg>`
+        },
+        {
+          name: "Arked Meranti",
+          label: "Arked Meranti",
+          icon: `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" class="shrink-0 text-[var(--primary)]" aria-hidden="true"><path d="M17 8h1.5a2.5 2.5 0 0 1 0 5H17"></path><path d="M4 8h13v6a4 4 0 0 1-4 4H8a4 4 0 0 1-4-4V8z"></path><line x1="6" y1="21" x2="15" y2="21"></line></svg>`
+        },
+        {
+          name: "Student Mall",
+          label: "Student Mall",
+          icon: `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" class="shrink-0 text-[var(--primary)]" aria-hidden="true"><path d="M6 8h12l1 12H5L6 8z"></path><path d="M9 8V6a3 3 0 0 1 6 0v2"></path></svg>`
+        },
+        {
+          name: "Dewan Sultan Iskandar (DSI)",
+          label: "DSI",
+          icon: `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" class="shrink-0 text-[var(--primary)]" aria-hidden="true"><path d="M3 10l9-6 9 6"></path><path d="M5 10v9M9.5 10v9M14.5 10v9M19 10v9"></path><path d="M3 19h18"></path></svg>`
+        },
+        {
+          name: "PKU (Health Centre)",
+          label: "PKU",
+          icon: `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" class="shrink-0 text-[var(--primary)]" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="4"></rect><line x1="12" y1="8.5" x2="12" y2="15.5"></line><line x1="8.5" y1="12" x2="15.5" y2="12"></line></svg>`
+        }
+      ].map((item) => Object.assign({}, item, { idx: LOC_NAME_TO_IDX.get(item.name) }))
+        .filter((item) => item.idx !== undefined);
+
       function getNowInfo() {
         const now = new Date();
         return {
@@ -1196,6 +1300,70 @@
         const h = Math.floor(diffMin / 60);
         const m = diffMin % 60;
         return m > 0 ? `in ${h}h ${m}m` : `in ${h}h`;
+      }
+
+      function formatCompactAgo(diffMin) {
+        const d = Math.max(1, Math.round(diffMin));
+        if (d < 60) return `${d}m ago`;
+        const h = Math.floor(d / 60);
+        const m = d % 60;
+        return m > 0 ? `${h}h ${m}m ago` : `${h}h ago`;
+      }
+
+      function formatCompactIn(diffMin) {
+        if (diffMin <= 0) return "now";
+        if (diffMin < 60) return `in ${diffMin}m`;
+        const h = Math.floor(diffMin / 60);
+        const m = diffMin % 60;
+        return m > 0 ? `in ${h}h ${m}m` : `in ${h}h`;
+      }
+
+      function hexToRgba(hex, alpha) {
+        const m = String(hex || "").trim().match(/^#([0-9a-f]{6})$/i);
+        if (!m) return `rgba(158, 27, 82, ${alpha})`;
+        const n = parseInt(m[1], 16);
+        return `rgba(${(n >> 16) & 255}, ${(n >> 8) & 255}, ${n & 255}, ${alpha})`;
+      }
+
+      function getLegDepartureWindow(leg, ctx) {
+        if (!leg || !ctx || !ctx.sec) return { lastMin: null, nextMin: null };
+        const topo = ROUTE_TOPOLOGY[ctx.mode] && ROUTE_TOPOLOGY[ctx.mode][leg.zone];
+        const zoneBuses = ctx.sec.buses.filter((b) => b.zone === leg.zone);
+        if (!topo || zoneBuses.length === 0) return { lastMin: null, nextMin: null };
+
+        const side = leg.side === "b" ? "b" : "a";
+        const seq = side === "a" ? topo.seqA : topo.seqB;
+        const nightSeq = side === "a" ? topo.nightSeqA : topo.nightSeqB;
+        const iNorm = seq.indexOf(leg.boardIdx);
+        const jNorm = seq.indexOf(leg.alightIdx);
+        const normValid = Boolean(leg.isLoopWrap) || (iNorm >= 0 && jNorm > iNorm);
+        const iNight = !leg.isLoopWrap && nightSeq ? nightSeq.indexOf(leg.boardIdx) : -1;
+        const jNight = !leg.isLoopWrap && nightSeq ? nightSeq.indexOf(leg.alightIdx) : -1;
+        const nightValid = iNight >= 0 && jNight > iNight;
+
+        const isFriday = state.weekday === 5;
+        const nowMin = ctx.timeMin;
+        let lastMin = null;
+        let nextMin = null;
+
+        for (const bus of zoneBuses) {
+          for (const block of bus.blocks) {
+            const isNight = Boolean(block.meta && block.meta.nightOnly);
+            if (isNight && !nightValid) continue;
+            if (!isNight && !normValid) continue;
+            const times = block[side] || [];
+            for (const raw of times) {
+              if (isFriday && raw.endsWith("*")) continue;
+              const m = toMin(raw);
+              if (m < nowMin) {
+                if (lastMin === null || m > lastMin) lastMin = m;
+              } else {
+                if (nextMin === null || m < nextMin) nextMin = m;
+              }
+            }
+          }
+        }
+        return { lastMin, nextMin };
       }
 
       function findNearestStop(lat, lng) {
@@ -1793,7 +1961,11 @@
       // =========================================================================
       const utmMap = document.getElementById("utm-map");
       const mapScroll = document.getElementById("map-scroll");
+      const mapTopHudInner = document.getElementById("map-top-hud-inner");
+      const locSearchWrap = document.getElementById("loc-search-wrap");
+      const quickPlaces = document.getElementById("quick-places");
       const mapLocateBtn = document.getElementById("map-locate-btn");
+      const mapLocateCore = document.getElementById("map-locate-core");
       const mapZoomInBtn = document.getElementById("map-zoom-in");
       const mapZoomOutBtn = document.getElementById("map-zoom-out");
       const layerTripSegment = document.getElementById("layer-trip-segment");
@@ -1890,6 +2062,57 @@
         return mapView.scale > 1.001;
       }
 
+      function getMapSafeInsets() {
+        const rect = utmMap && typeof utmMap.getBoundingClientRect === "function"
+          ? utmMap.getBoundingClientRect()
+          : null;
+        const pxW = rect && rect.width > 10 ? rect.width : (window.innerWidth || MAP_VIEWBOX_W);
+        const pxH = rect && rect.height > 10 ? rect.height : (window.innerHeight || MAP_VIEWBOX_H);
+        const rectTop = rect ? rect.top : 0;
+
+        let topPx = 16;
+        if (mapTopHudInner) {
+          let hudBottom = 0;
+          if (locSearchWrap) {
+            hudBottom = Math.max(hudBottom, locSearchWrap.getBoundingClientRect().bottom);
+          }
+          if (quickPlaces && !quickPlaces.classList.contains("hidden")) {
+            hudBottom = Math.max(hudBottom, quickPlaces.getBoundingClientRect().bottom);
+          }
+          if (routePlannerCard && !routePlannerCard.classList.contains("hidden")) {
+            hudBottom = Math.max(hudBottom, routePlannerCard.getBoundingClientRect().bottom);
+          }
+          if (hudBottom > 0) {
+            topPx = Math.max(16, (hudBottom - rectTop) + 12);
+          }
+        }
+
+        let bottomPx = Math.max(20, (drawerPeek || 0) + 26);
+        const maxBlocked = pxH * 0.72;
+        if (topPx + bottomPx > maxBlocked && topPx + bottomPx > 0) {
+          const ratio = maxBlocked / (topPx + bottomPx);
+          topPx *= ratio;
+          bottomPx *= ratio;
+        }
+
+        const availH = Math.max(1, pxH - topPx - bottomPx);
+        return {
+          pxW,
+          pxH,
+          topPx,
+          bottomPx,
+          availH,
+          availFracH: availH / pxH,
+          visCenterNormY: (topPx + availH / 2) / pxH
+        };
+      }
+
+      function isMapPannable() {
+        const insets = getMapSafeInsets();
+        const visH = mapView.h * insets.availFracH;
+        return isMapZoomed() || mapView.w < MAP_VIEWBOX_W - 1 || visH < MAP_VIEWBOX_H - 1;
+      }
+
       function getMapBaseViewSize() {
         const rect = utmMap && typeof utmMap.getBoundingClientRect === "function" ? utmMap.getBoundingClientRect() : null;
         const aspect = rect && rect.width > 10 && rect.height > 10
@@ -1905,33 +2128,41 @@
       function applyMapViewBox() {
         mapView.scale = Math.max(MAP_MIN_ZOOM, Math.min(MAP_MAX_ZOOM, mapView.scale));
         const base = getMapBaseViewSize();
+        const insets = getMapSafeInsets();
         mapView.w = base.w / mapView.scale;
         mapView.h = base.h / mapView.scale;
 
         if (mapView.w >= MAP_VIEWBOX_W) {
           mapView.x = (MAP_VIEWBOX_W - mapView.w) / 2;
         } else {
-          const padX = 140;
+          const padX = 160;
           mapView.x = Math.max(-padX, Math.min(MAP_VIEWBOX_W - mapView.w + padX, mapView.x));
         }
-        if (mapView.h >= MAP_VIEWBOX_H) {
-          mapView.y = (MAP_VIEWBOX_H - mapView.h) / 2;
+
+        const visH = mapView.h * insets.availFracH;
+        if (visH >= MAP_VIEWBOX_H) {
+          mapView.y = MAP_VIEWBOX_H / 2 - mapView.h * insets.visCenterNormY;
         } else {
-          const padY = 120;
-          mapView.y = Math.max(-padY, Math.min(MAP_VIEWBOX_H - mapView.h + padY, mapView.y));
+          const padY = 140;
+          const topFrac = insets.topPx / insets.pxH;
+          const botFrac = (insets.pxH - insets.bottomPx) / insets.pxH;
+          const minY = -padY - mapView.h * topFrac;
+          const maxY = MAP_VIEWBOX_H + padY - mapView.h * botFrac;
+          mapView.y = Math.max(minY, Math.min(maxY, mapView.y));
         }
 
         const fmt = (v) => String(Math.round(v * 10) / 10);
         utmMap.setAttribute("viewBox", `${fmt(mapView.x)} ${fmt(mapView.y)} ${fmt(mapView.w)} ${fmt(mapView.h)}`);
-        utmMap.classList.toggle("is-zoomed", isMapZoomed());
+        utmMap.classList.toggle("is-zoomed", isMapPannable());
       }
 
       function zoomMapTo(nextScale, focusX, focusY) {
         const clamped = Math.max(MAP_MIN_ZOOM, Math.min(MAP_MAX_ZOOM, nextScale));
+        const insets = getMapSafeInsets();
         const fx = typeof focusX === "number" ? focusX : mapView.x + mapView.w / 2;
-        const fy = typeof focusY === "number" ? focusY : mapView.y + mapView.h / 2;
+        const fy = typeof focusY === "number" ? focusY : mapView.y + mapView.h * insets.visCenterNormY;
         const relX = mapView.w > 0 ? (fx - mapView.x) / mapView.w : 0.5;
-        const relY = mapView.h > 0 ? (fy - mapView.y) / mapView.h : 0.5;
+        const relY = mapView.h > 0 ? (fy - mapView.y) / mapView.h : insets.visCenterNormY;
         mapView.scale = clamped;
         const base = getMapBaseViewSize();
         const nextW = base.w / clamped;
@@ -1942,9 +2173,10 @@
       }
 
       function centerMapOnSvgPoint(svgX, svgY) {
-        if (!isMapZoomed()) return;
+        if (!isMapPannable()) return;
+        const insets = getMapSafeInsets();
         mapView.x = svgX - mapView.w / 2;
-        mapView.y = svgY - mapView.h / 2;
+        mapView.y = svgY - mapView.h * insets.visCenterNormY;
         applyMapViewBox();
       }
 
@@ -1985,8 +2217,12 @@
 
       function resetMapViewToDefault() {
         mapView.scale = 1;
-        mapView.x = 0;
-        mapView.y = 0;
+        const base = getMapBaseViewSize();
+        const insets = getMapSafeInsets();
+        mapView.w = base.w;
+        mapView.h = base.h;
+        mapView.x = MAP_VIEWBOX_W / 2 - mapView.w / 2;
+        mapView.y = MAP_VIEWBOX_H / 2 - mapView.h * insets.visCenterNormY;
         applyMapViewBox();
       }
 
@@ -2315,21 +2551,24 @@
         const spanX = Math.max(140, bbox.maxX - bbox.minX);
         const spanY = Math.max(140, bbox.maxY - bbox.minY);
         const padLeft = Math.max(95, spanX * 0.20);
-        const padRight = Math.max(135, spanX * 0.26);
-        const padTop = Math.max(90, spanY * 0.24);
-        const padBottom = Math.max(75, spanY * 0.20);
+        const padRight = Math.max(145, spanX * 0.28);
+        const padTop = Math.max(85, spanY * 0.22);
+        const padBottom = Math.max(105, spanY * 0.24);
         const boxW = spanX + padLeft + padRight;
         const boxH = spanY + padTop + padBottom;
         const cx = bbox.minX - padLeft + boxW / 2;
         const cy = bbox.minY - padTop + boxH / 2;
         const base = getMapBaseViewSize();
+        const insets = getMapSafeInsets();
         const cap = typeof maxZoomCap === "number" ? maxZoomCap : MAP_MAX_ZOOM;
-        const scale = Math.max(MAP_MIN_ZOOM, Math.min(cap, Math.min(base.w / boxW, base.h / boxH)));
+        const scaleX = base.w / boxW;
+        const scaleY = (base.h * insets.availFracH) / boxH;
+        const scale = Math.max(MAP_MIN_ZOOM, Math.min(cap, Math.min(scaleX, scaleY)));
         mapView.scale = scale;
         mapView.w = base.w / scale;
         mapView.h = base.h / scale;
         mapView.x = cx - mapView.w / 2;
-        mapView.y = cy - mapView.h / 2;
+        mapView.y = cy - mapView.h * insets.visCenterNormY;
         applyMapViewBox();
       }
 
@@ -2807,15 +3046,15 @@
         }
 
         const sectionHeader = (title) =>
-          `<div class="px-3.5 py-1.5 bg-[var(--content)] border-b border-[var(--border)] text-[10px] font-semibold uppercase tracking-wider text-[var(--muted-foreground)]">${title}</div>`;
+          `<div class="px-4 py-1.5 bg-black/[0.03] border-b border-black/[0.06] text-[10px] font-semibold uppercase tracking-wider text-[var(--muted-foreground)]">${title}</div>`;
 
         const renderLocRow = (loc, idx) => {
           const hintHtml = loc.hint
             ? `<span class="block text-[11px] text-[var(--muted-foreground)] leading-snug truncate">${escapeHtml(loc.hint)}</span>`
             : "";
           return `
-            <button type="button" data-loc-idx="${idx}" class="loc-opt w-full text-left px-3.5 py-2 border-b border-[var(--border)] last:border-b-0 hover:bg-[var(--content)] transition flex flex-col gap-0.5">
-              <span class="block text-[13px] font-semibold text-[var(--foreground)] leading-snug truncate">${escapeHtml(loc.name)}</span>
+            <button type="button" data-loc-idx="${idx}" class="loc-opt w-full text-left px-4 py-2.5 border-b border-black/[0.06] last:border-b-0 hover:bg-black/[0.04] transition flex flex-col gap-0.5">
+              <span class="block text-[13.5px] font-semibold text-[var(--foreground)] leading-snug truncate">${escapeHtml(loc.name)}</span>
               ${hintHtml}
             </button>`;
         };
@@ -2879,6 +3118,30 @@
       // =========================================================================
       // 7. Renderers (State -> DOM)
       // =========================================================================
+      function renderQuickPlaces() {
+        if (!quickPlaces) return;
+        const shouldHide = state.destLocIdx !== null;
+        quickPlaces.classList.toggle("hidden", shouldHide);
+        if (shouldHide || quickPlaces.dataset.ready === "1") return;
+        quickPlaces.innerHTML = QUICK_ACCESS_PLACES.map((item) => `
+          <button type="button" data-quick-loc="${item.idx}" class="apple-glass shrink-0 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold text-[var(--foreground)] hover:bg-white active:scale-95 transition">
+            ${item.icon}
+            <span>${escapeHtml(item.label)}</span>
+          </button>`).join("");
+        quickPlaces.dataset.ready = "1";
+      }
+
+      function renderLocateButtonState() {
+        if (!mapLocateBtn) return;
+        const isLocating = geo.status === "locating";
+        const isLocated = geo.status === "ready" && geo.insideBounds;
+        mapLocateBtn.classList.toggle("is-locating", isLocating);
+        mapLocateBtn.classList.toggle("is-located", isLocated);
+        if (mapLocateCore) {
+          mapLocateCore.setAttribute("fill", isLocated ? "currentColor" : "none");
+        }
+      }
+
       function renderRouteBar(ctx) {
         const zones = ctx.modeCfg.zones;
         routeBar.innerHTML = Object.keys(zones).map((z) => {
@@ -3043,9 +3306,15 @@
         const nextH = routeNext && !routeNext.classList.contains("hidden") ? (routeNext.offsetHeight || 0) : 0;
         const infoH = routeInfo && !routeInfo.classList.contains("hidden") ? (routeInfo.offsetHeight || 0) : 0;
         const blockH = routesBlock && routesBlock.offsetHeight ? routesBlock.offsetHeight : 0;
+        const prevPeek = drawerPeek;
         drawerPeek = Math.max(blockH, barH + nextH + infoH);
-        if (pageShell) pageShell.style.paddingBottom = (drawerPeek + 20) + "px";
+        document.documentElement.style.setProperty("--drawer-peek", drawerPeek + "px");
         if (!drawerDrag && !drawerBounceResetTimer) applyDrawerTransform();
+        if (Math.abs(drawerPeek - prevPeek) > 12 && !drawerOpen) {
+          lastRouteFitKey = "";
+          return true;
+        }
+        return false;
       }
 
       function setSvgLayerVisible(layer, visible) {
@@ -3697,23 +3966,16 @@
         if (state.destLocIdx === null) {
           routePlannerCard.classList.add("hidden");
           routePlannerCard.innerHTML = "";
-          routePlannerCard.style.borderLeftWidth = "";
-          routePlannerCard.style.borderLeftColor = "";
           return;
         }
 
         const dest = LOCATIONS[state.destLocIdx];
         routePlannerCard.classList.remove("hidden");
 
-        const setAccent = (color) => {
-          routePlannerCard.style.borderLeftWidth = "3.5px";
-          routePlannerCard.style.borderLeftColor = color;
-        };
-
         const walkIconSvg = `<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" class="shrink-0" aria-hidden="true"><circle cx="13" cy="4.5" r="2"></circle><path d="M10 21l2-6-3-3 2-4 3 2 3-1"></path><path d="M15 21l-1.5-5"></path><path d="M8 12l-2 3"></path></svg>`;
+        const busIconSvg = `<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" class="shrink-0" aria-hidden="true"><rect x="4" y="3" width="16" height="15" rx="3"></rect><line x1="4" y1="11" x2="20" y2="11"></line><path d="M7.5 18v2.5"></path><path d="M16.5 18v2.5"></path><circle cx="8" cy="14.5" r="1.15" fill="currentColor" stroke="none"></circle><circle cx="16" cy="14.5" r="1.15" fill="currentColor" stroke="none"></circle></svg>`;
 
         if (geo.status === "locating" || geo.status === "idle") {
-          setAccent("#2563eb");
           routePlannerCard.innerHTML = `
             <div class="px-3 py-2.5 flex items-center gap-2 text-xs text-[var(--muted-foreground)]">
               <span class="w-3.5 h-3.5 rounded-full border-2 border-blue-600 border-t-transparent animate-spin shrink-0"></span>
@@ -3723,7 +3985,6 @@
         }
 
         if (geo.status !== "ready") {
-          setAccent("var(--error)");
           const msg = geo.status === "out_of_campus"
             ? `You're outside UTM campus (${(geo.nearestDistM / 1000).toFixed(1)} km away)`
             : (geo.status === "denied" ? "Turn on Location so we can guide you from here" : "Couldn't find your location — tap Retry");
@@ -3737,7 +3998,6 @@
 
         const trip = state.tripResult;
         if (!trip || trip.options.length === 0) {
-          setAccent("#d97706");
           routePlannerCard.innerHTML = `
             <div class="px-3 py-2.5 flex items-center text-xs text-[var(--muted-foreground)]">
               <span class="truncate">No shuttle to <strong class="text-[var(--foreground)]">${escapeHtml(dest.short || dest.name)}</strong> on ${WEEKDAY_LABELS[state.weekday]} · ${formatMeters(trip ? trip.directDistM : 0)} away</span>
@@ -3750,16 +4010,43 @@
 
         const renderBusBadge = (leg, lIdx, isMulti) => {
           const zInfo = zoneCfg[leg.zone];
-          const zColor = zInfo ? zInfo.color : "var(--primary)";
+          const zColor = zInfo ? zInfo.color : "#9e1b52";
           const label = leg.bus || (zInfo ? zInfo.label : leg.zone);
-          const inner = `<span aria-hidden="true" class="text-[11px] leading-none">🚌</span><span>${escapeHtml(label)}</span>`;
+          const inner = `${busIconSvg}<span>${escapeHtml(label)}</span>`;
           if (isMulti) {
-            const focusCls = state.focusedLegIdx === lIdx
-              ? "ring-2 ring-offset-1 ring-[var(--primary)]"
-              : "opacity-80 hover:opacity-100";
-            return `<button type="button" data-trip-leg="${lIdx}" style="background-color:${zColor};color:#ffffff;" class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-xs font-bold leading-none whitespace-nowrap shadow-sm transition cursor-pointer ${focusCls}">${inner}</button>`;
+            const isSelected = state.focusedLegIdx === lIdx;
+            const style = isSelected
+              ? `background-color:${zColor};color:#ffffff;border:1px solid ${zColor};`
+              : `background-color:${hexToRgba(zColor, 0.13)};color:${zColor};border:1px solid ${hexToRgba(zColor, 0.24)};`;
+            const cls = isSelected
+              ? "shadow-sm"
+              : "hover:opacity-85";
+            return `<button type="button" data-trip-leg="${lIdx}" aria-pressed="${isSelected}" style="${style}" class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-xs font-bold leading-none whitespace-nowrap transition cursor-pointer ${cls}">${inner}</button>`;
           }
-          return `<span style="background-color:${zColor};color:#ffffff;" class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-xs font-bold leading-none whitespace-nowrap shadow-sm">${inner}</span>`;
+          return `<span style="background-color:${zColor};color:#ffffff;border:1px solid ${zColor};" class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-xs font-bold leading-none whitespace-nowrap shadow-sm">${inner}</span>`;
+        };
+
+        const renderLegDepartureStrip = (leg, zColor) => {
+          const win = getLegDepartureWindow(leg, ctx);
+          const sep = `<span class="opacity-45 mx-1.5" aria-hidden="true">/</span>`;
+          let textHtml = "";
+          if (win.lastMin !== null && win.nextMin !== null) {
+            textHtml = `Bus depart <strong class="font-bold">${formatCompactAgo(ctx.timeMin - win.lastMin)}</strong>${sep}<strong class="font-bold">${formatCompactIn(win.nextMin - ctx.timeMin)}</strong>`;
+          } else if (win.nextMin !== null) {
+            textHtml = `Bus depart <strong class="font-bold">${formatCompactIn(win.nextMin - ctx.timeMin)}</strong>`;
+          } else if (win.lastMin !== null) {
+            textHtml = `Bus depart <strong class="font-bold">${formatCompactAgo(ctx.timeMin - win.lastMin)}</strong>${sep}<span class="font-semibold text-amber-700">No more today</span>`;
+          } else {
+            textHtml = `<span class="font-semibold text-amber-700">No service today</span>`;
+          }
+          const friHtml = ctx.friBreak
+            ? `<span class="text-[11px] font-semibold text-amber-700 whitespace-nowrap shrink-0">Fri break</span>`
+            : "";
+          return `
+            <div style="color:${zColor};" class="mt-1.5 flex items-center justify-between gap-2 text-[11.5px] font-medium leading-snug tabular-nums">
+              <div class="min-w-0">${textHtml}</div>
+              ${friHtml}
+            </div>`;
         };
 
         const renderAltChipInner = (o) => {
@@ -3807,18 +4094,15 @@
         };
 
         if (opt.type === "arrived") {
-          setAccent("#15803d");
           leftHtml = `<div class="flex items-center gap-1.5 text-emerald-700 font-semibold"><span class="w-2 h-2 rounded-full bg-emerald-600 shrink-0"></span><span>You're at ${escapeHtml(dShort)}</span></div>`;
           rightHtml = `<span class="font-mono tabular-nums text-xs font-semibold text-[var(--muted-foreground)] whitespace-nowrap">${formatMeters(opt.boardDistM)}</span>`;
         } else if (opt.type === "walk") {
-          setAccent("#2563eb");
           leftHtml = `<div class="flex flex-wrap items-center gap-x-1.5 gap-y-1.5 leading-snug">${[youNode, renderWalkStep(opt.boardDistM), targetNode].join(stepSep)}</div>`;
           rightHtml = "";
         } else if (opt.type === "direct") {
           const leg = opt.legs[0];
           const zInfo = zoneCfg[leg.zone];
-          const zColor = zInfo ? zInfo.color : "var(--primary)";
-          setAccent(zColor);
+          const zColor = zInfo ? zInfo.color : "#9e1b52";
           const bShort = LOCATIONS[leg.boardIdx].short || LOCATIONS[leg.boardIdx].name;
           const steps = [
             youNode,
@@ -3830,18 +4114,16 @@
           leftHtml = `
             <div class="flex flex-wrap items-center gap-x-1.5 gap-y-1.5 leading-snug">
               ${steps.join(stepSep)}
-            </div>`;
-          rightHtml = !leg.hasDeparture
-            ? `<span class="text-[11px] font-semibold text-amber-700 whitespace-nowrap shrink-0">No more buses</span>`
-            : (ctx.friBreak ? `<span class="text-[11px] font-semibold text-amber-700 whitespace-nowrap shrink-0">Fri break</span>` : "");
+            </div>
+            ${renderLegDepartureStrip(leg, zColor)}`;
+          rightHtml = "";
         } else {
           const leg1 = opt.legs[0];
           const leg2 = opt.legs[1];
           const z1Info = zoneCfg[leg1.zone];
-          const z1Color = z1Info ? z1Info.color : "var(--primary)";
+          const z1Color = z1Info ? z1Info.color : "#9e1b52";
           const focusLeg = opt.legs[state.focusedLegIdx] || leg1;
           const focusColor = (zoneCfg[focusLeg.zone] && zoneCfg[focusLeg.zone].color) || z1Color;
-          setAccent(focusColor);
           const bShort = LOCATIONS[leg1.boardIdx].short || LOCATIONS[leg1.boardIdx].name;
           const tShort = LOCATIONS[opt.transferStopIdx].short || LOCATIONS[opt.transferStopIdx].name;
           const steps = [
@@ -3856,10 +4138,9 @@
           leftHtml = `
             <div class="flex flex-wrap items-center gap-x-1.5 gap-y-1.5 leading-snug">
               ${steps.join(stepSep)}
-            </div>`;
-          rightHtml = !leg1.hasDeparture
-            ? `<span class="text-[11px] font-semibold text-amber-700 whitespace-nowrap shrink-0">No more buses</span>`
-            : (ctx.friBreak ? `<span class="text-[11px] font-semibold text-amber-700 whitespace-nowrap shrink-0">Fri break</span>` : "");
+            </div>
+            ${renderLegDepartureStrip(focusLeg, focusColor)}`;
+          rightHtml = "";
         }
 
         // Line 2: Soft-tinted Other routes footer with lightweight ghost-dot pills
@@ -4003,12 +4284,14 @@
         syncModeSelection();
         const ctx = getContextSnapshot();
         renderRoutePlannerCard(ctx);
+        renderQuickPlaces();
+        renderLocateButtonState();
         renderRouteBar(ctx);
         renderRouteInfo(ctx);
+        updateDrawerPeek();
         renderMap(ctx);
         autoFitMapToFocus(ctx);
         renderSchedule(ctx);
-        updateDrawerPeek();
         if (state.zone !== null) triggerDrawerPeekHintOnce();
       }
 
@@ -4090,6 +4373,17 @@
 
         if (mapLocateBtn) {
           mapLocateBtn.addEventListener("click", () => centerOnUserLocation());
+        }
+
+        if (quickPlaces) {
+          quickPlaces.addEventListener("click", (e) => {
+            const btn = e.target.closest("button[data-quick-loc]");
+            if (!btn) return;
+            const idx = Number(btn.dataset.quickLoc);
+            if (idx >= 0 && idx < LOCATIONS.length) {
+              selectLocation(LOCATIONS[idx]);
+            }
+          });
         }
 
         // Route Filter Bar (delegated)
@@ -4180,7 +4474,11 @@
           autoFitMapToFocus(getContextSnapshot());
         });
         if (typeof ResizeObserver !== "undefined") {
-          const drawerRO = new ResizeObserver(() => updateDrawerPeek());
+          const drawerRO = new ResizeObserver(() => {
+            if (updateDrawerPeek()) {
+              autoFitMapToFocus(getContextSnapshot());
+            }
+          });
           if (routesBlock) drawerRO.observe(routesBlock);
           drawerRO.observe(drawerHandle || routesBarRow);
           drawerRO.observe(routeNext);
@@ -4250,7 +4548,7 @@
               return;
             }
           }
-          if (!isMapZoomed()) return;
+          if (!isMapPannable()) return;
           if (typeof e.button === "number" && e.button !== 0) return;
           mapDrag = {
             pointerId: e.pointerId,
@@ -4327,16 +4625,13 @@
               lastTapInfo = { t: 0, x: 0, y: 0 };
               const rect = utmMap.getBoundingClientRect();
               if (isMapZoomed()) {
-                mapView.scale = 1;
-                mapView.x = 0;
-                mapView.y = 0;
-                applyMapViewBox();
+                resetMapViewToDefault();
               } else {
-                let fx = MAP_VIEWBOX_W / 2;
-                let fy = MAP_VIEWBOX_H / 2;
+                let fx = mapView.x + mapView.w / 2;
+                let fy = mapView.y + mapView.h / 2;
                 if (rect && rect.width > 0 && rect.height > 0) {
-                  fx = ((cx - rect.left) / rect.width) * MAP_VIEWBOX_W;
-                  fy = ((cy - rect.top) / rect.height) * MAP_VIEWBOX_H;
+                  fx = mapView.x + ((cx - rect.left) / rect.width) * mapView.w;
+                  fy = mapView.y + ((cy - rect.top) / rect.height) * mapView.h;
                 }
                 zoomMapTo(DOUBLE_TAP_SCALE, fx, fy);
               }
@@ -4439,8 +4734,14 @@
         });
 
         locClear.addEventListener("click", () => {
+          const hadDest = state.destLocIdx !== null;
           clearTripPlan(false);
-          locSearch.focus();
+          if (hadDest) {
+            locDropdown.classList.add("hidden");
+            locSearch.blur();
+          } else {
+            locSearch.focus();
+          }
         });
 
         // Global Dismiss & Live Now Refresh
