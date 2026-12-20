@@ -5,7 +5,7 @@
            MAX_AGE_MS are refreshed in the background and the next open gets them.
   After changing any precached file, bump CACHE (v1 -> v2) so old caches are dropped.
 */
-const CACHE = "utm-shuttle-v10";
+const CACHE = "utm-shuttle-v11";
 const MAX_AGE_MS = 30 * 60 * 1000;
 const SHELL = [
   "./",
