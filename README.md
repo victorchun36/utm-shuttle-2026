@@ -1,8 +1,12 @@
 # UTM Shuttle Bus · 2026/2027
 
-A Moovit for the UTM campus shuttle — pick a destination, get the steps to get there. Static, dependency-free web app for Universiti Teknologi Malaysia (UTM), Johor Bahru.
+**68 places · 10 routes · 0 runtime dependencies · works offline**
+
+A Moovit for the UTM campus shuttle — pick a destination, get the steps to get there. Static web app for Universiti Teknologi Malaysia (UTM), Johor Bahru.
 
 **Live:** https://victorchun36.github.io/utm-shuttle-2026/
+
+![Demo: typing a destination shows walk → board → alight steps and highlights the ride on the map](docs/demo.gif)
 
 ## Why
 
@@ -19,12 +23,21 @@ This app asks the question students actually have — **how do I get there?** �
 - **Offline and installable** — a service worker precaches the app shell, so repeat opens load from cache and the map, timetable and planner keep working without a network. Manifest and icons support Add to Home Screen.
 - **Feedback** — thumbs up/down with an optional comment, collected in Google Sheets via Google Apps Script.
 
+## How it works
+
+1. **Pick a destination** — search 68 stops, faculties, colleges and landmarks, or tap a quick-access chip.
+2. **Match today's service** — find the stops nearest to you and to the destination, keep the routes that run today (Mon·Wed·Fri, Tue·Thu or weekend, with the Friday break and night-only trips applied), and build the fastest direct or one-transfer trip from the next real departure.
+3. **Show the steps** — walk → board → alight → walk, drawn on the map; routes, timetables and official posters stay one layer down for anyone who wants to check.
+
+The route graph, schedule and planner are plain JavaScript inside `index.html` — it all runs client-side.
+
 ## Project structure
 
 ```text
 index.html            App: markup, inline styles, map SVG, routing and schedule logic
 sw.js                 Service worker — offline app-shell cache
 assets/               Prebuilt CSS, campus basemaps, schedule posters
+docs/demo.gif         Demo recording used in this README
 src/input.css         Tailwind entry point
 tailwind.config.js    Tailwind content paths and safelist for JS-referenced classes
 manifest.webmanifest  Web app metadata and icons
