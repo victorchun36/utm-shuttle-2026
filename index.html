@@ -3741,7 +3741,7 @@
 
         const titleEl = document.createElement("div");
         titleEl.className = "panel-heading";
-        titleEl.textContent = "Departure Time:";
+        titleEl.textContent = "Departure Time";
 
         const rowA = createRouteNextRow();
         const rowB = createRouteNextRow();
@@ -3904,7 +3904,7 @@
         const key = `${state.zone}|${innerW}|${zColor}`;
         if (key === lastRouteInfoKey) return;
         lastRouteInfoKey = key;
-        routeInfo.innerHTML = `<div class="panel-heading">Terminals &amp; Stops:</div>`
+        routeInfo.innerHTML = `<div class="panel-heading">Terminals &amp; Stops</div>`
           + buildStopsStrip(info, zColor, innerW);
       }
 
