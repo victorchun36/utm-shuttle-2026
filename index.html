@@ -3904,7 +3904,7 @@
         const rows = [];
         let curX = pad;
         for (let r = 0; r < rowCount; r++) {
-          const m = base + (r < extra ? 1 : 0);
+          const m = compact ? Math.min(perRowMax, n - r * perRowMax) : base + (r < extra ? 1 : 0);
           const xs = [];
           for (let j = 0; j < m; j++) xs.push(r % 2 === 0 ? curX + j * step : curX - j * step);
           curX = xs[xs.length - 1];
