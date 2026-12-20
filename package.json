@@ -1,0 +1,12 @@
+{
+  "name": "utm-shuttle-2026",
+  "private": true,
+  "description": "UTM Shuttle Bus 2026/2027 static site (GitHub Pages)",
+  "license": "MIT",
+  "scripts": {
+    "build:css": "tailwindcss -i src/input.css -o assets/app.css --minify"
+  },
+  "devDependencies": {
+    "tailwindcss": "3.4.17"
+  }
+}

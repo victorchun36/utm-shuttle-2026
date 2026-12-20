@@ -19,7 +19,6 @@
   <link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png" />
   <link rel="manifest" href="manifest.webmanifest" />
   <title>UTM Shuttle Bus · 2026/2027</title>
-  <script src="https://www.gstatic.com/antigravity/web/dev/tailwindcss.min.js"></script>
   <style>
     /* Light Theme Semantic Tokens (UTMSMART Palette) */
     .theme-light {
@@ -327,6 +326,8 @@
       }
     }
   </style>
+  <!-- Prebuilt Tailwind CSS (npm run build:css). Loaded after the inline styles to keep the Play-CDN cascade order. -->
+  <link rel="stylesheet" href="assets/app.css" />
 </head>
 <body class="theme-light bg-[#f1f3f4] text-[var(--foreground)] antialiased m-0 p-0">
   <div id="page-shell" class="relative w-full h-[100dvh] overflow-hidden">
