@@ -722,7 +722,7 @@
             <span id="routes-bar-grip" aria-hidden="true" class="w-9 h-[3px] rounded-full bg-white/70"></span>
             <span id="drawer-cue" class="inline-flex items-center gap-1 text-[10px] font-medium tracking-wide text-white/75 leading-none">
               <svg id="drawer-cue-arrow" width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" class="transition-transform duration-200" aria-hidden="true"><polyline points="18 15 12 9 6 15"></polyline></svg>
-              <span id="drawer-cue-text">Pull up for timetable</span>
+              <span id="drawer-cue-text">Pull up for route's details</span>
             </span>
           </div>
           <div id="routes-bar-row" class="px-4 pt-0.5 pb-3 flex items-center gap-2 overflow-x-auto whitespace-nowrap touch-pan-x">
@@ -4161,7 +4161,7 @@
         scheduleDrawer.classList.toggle("is-open", drawerOpen);
         if (routesGripRow) routesGripRow.setAttribute("aria-expanded", String(drawerOpen));
         if (drawerCueArrow) drawerCueArrow.style.transform = drawerOpen ? "rotate(180deg)" : "";
-        if (drawerCueText) drawerCueText.textContent = drawerOpen ? "Hide timetable" : "Pull up for timetable";
+        if (drawerCueText) drawerCueText.textContent = drawerOpen ? "Hide route's details" : "Pull up for route's details";
         if (document.body && document.body.style) {
           document.body.style.overflow = drawerOpen ? "hidden" : "";
         }
@@ -5334,7 +5334,7 @@
         if (key === lastScheduleKey) return;
         lastScheduleKey = key;
 
-        const statusHtml = `<span class="font-semibold">All Upcoming Departures</span>`;
+        const statusHtml = `<span class="panel-heading">All Upcoming Departures</span>`;
 
         const rowsHtml = model.rows.map((row, bIdx) => {
           const rowBorder = bIdx > 0 ? "border-t border-[var(--border)]" : "";
@@ -5348,7 +5348,7 @@
 
         tablesRoot.innerHTML = `
           <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl shadow-sm overflow-hidden">
-            <div class="px-4 py-2.5 bg-[var(--table-header)] border-b border-[var(--border)] text-xs text-[var(--primary-foreground)] flex flex-wrap items-center gap-y-1">
+            <div class="px-4 pt-3 pb-2">
               ${statusHtml}
             </div>
             <div class="overflow-x-auto">
