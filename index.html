@@ -3782,7 +3782,8 @@
           ? "leading-snug rounded-md bg-[var(--content)] px-1.5 py-0.5 -ml-1.5 w-fit inline-flex items-baseline gap-x-2 gap-y-0.5 flex-wrap tabular-nums"
           : (isOther ? "leading-snug opacity-45 inline-flex items-baseline gap-x-2 gap-y-0.5 flex-wrap tabular-nums" : "leading-snug inline-flex items-baseline gap-x-2 gap-y-0.5 flex-wrap tabular-nums");
         if (r.rowEl.className !== rowCls) r.rowEl.className = rowCls;
-        if (r.dirNameEl.textContent !== slot.label) r.dirNameEl.textContent = slot.label;
+        const dirName = slot.label + ":";
+        if (r.dirNameEl.textContent !== dirName) r.dirNameEl.textContent = dirName;
         if (r.dirNameEl.style.color !== zColor) r.dirNameEl.style.color = zColor;
 
         const hasLast = slot.lastMin !== null;
