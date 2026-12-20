@@ -4104,7 +4104,7 @@
 
         const renderLegDepartureStrip = (leg, zColor) => {
           const win = getLegDepartureWindow(leg, ctx);
-          const sep = `<span class="opacity-45 mx-1.5" aria-hidden="true">/</span>`;
+          const sep = `<span class="text-[var(--placeholder)] mx-1.5" aria-hidden="true">·</span>`;
           let textHtml = "";
           if (win.lastMin !== null && win.nextMin !== null) {
             textHtml = `Bus depart <strong class="font-bold">${formatCompactAgo(ctx.timeMin - win.lastMin)}</strong>${sep}<strong class="font-bold">${formatCompactIn(win.nextMin - ctx.timeMin)}</strong>`;
