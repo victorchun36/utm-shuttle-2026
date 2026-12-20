@@ -3676,6 +3676,14 @@
         const labelEl = document.createElement("span");
         labelEl.className = "font-semibold whitespace-nowrap";
 
+        const dirPrefixEl = document.createElement("span");
+        dirPrefixEl.style.color = "var(--muted-foreground)";
+        dirPrefixEl.textContent = "Direction ";
+
+        const dirNameEl = document.createElement("span");
+        labelEl.appendChild(dirPrefixEl);
+        labelEl.appendChild(dirNameEl);
+
         const timeWrapEl = document.createElement("span");
         timeWrapEl.className = "inline-flex items-baseline gap-x-1.5 flex-wrap";
 
@@ -3714,7 +3722,7 @@
         rowEl.appendChild(timeWrapEl);
         rowEl.appendChild(dashEl);
 
-        return { rowEl, labelEl, timeWrapEl, lastWrap, lastPrefix, lastVal, dotEl, nextWrap, nextPrefix, nextVal, noMoreEl, dashEl };
+        return { rowEl, labelEl, dirNameEl, timeWrapEl, lastWrap, lastPrefix, lastVal, dotEl, nextWrap, nextPrefix, nextVal, noMoreEl, dashEl };
       }
 
       function ensureRouteNextUi() {
@@ -3751,7 +3759,7 @@
 
       function hideRouteNextRow(r) {
         if (r.rowEl.className !== "hidden") r.rowEl.className = "hidden";
-        if (r.labelEl.textContent !== "") r.labelEl.textContent = "";
+        if (r.dirNameEl.textContent !== "") r.dirNameEl.textContent = "";
         if (r.lastPrefix.nodeValue !== "") r.lastPrefix.nodeValue = "";
         if (r.lastVal.textContent !== "") r.lastVal.textContent = "";
         if (r.dotEl.textContent !== "") r.dotEl.textContent = "";
@@ -3768,9 +3776,8 @@
           ? "leading-snug rounded-md bg-[var(--content)] px-1.5 py-0.5 -ml-1.5 w-fit inline-flex items-baseline gap-x-2 gap-y-0.5 flex-wrap tabular-nums"
           : (isOther ? "leading-snug opacity-45 inline-flex items-baseline gap-x-2 gap-y-0.5 flex-wrap tabular-nums" : "leading-snug inline-flex items-baseline gap-x-2 gap-y-0.5 flex-wrap tabular-nums");
         if (r.rowEl.className !== rowCls) r.rowEl.className = rowCls;
-        const dirText = "Direction " + slot.label;
-        if (r.labelEl.textContent !== dirText) r.labelEl.textContent = dirText;
-        if (r.labelEl.style.color !== zColor) r.labelEl.style.color = zColor;
+        if (r.dirNameEl.textContent !== slot.label) r.dirNameEl.textContent = slot.label;
+        if (r.dirNameEl.style.color !== zColor) r.dirNameEl.style.color = zColor;
 
         const hasLast = slot.lastMin !== null;
         const hasNext = slot.nextMin !== null;
@@ -3785,7 +3792,7 @@
           r.lastWrap.classList.toggle("hidden", !hasLast);
           if (hasLast) {
             const agoText = formatCompactAgo(nowMin - slot.lastMin);
-            if (r.lastPrefix.nodeValue !== "Last ") r.lastPrefix.nodeValue = "Last ";
+            if (r.lastPrefix.nodeValue !== "Last Depart. ") r.lastPrefix.nodeValue = "Last Depart. ";
             if (r.lastVal.textContent !== agoText) r.lastVal.textContent = agoText;
             if (r.lastVal.style.color !== zColor) r.lastVal.style.color = zColor;
           } else {
@@ -3801,7 +3808,7 @@
           r.nextWrap.classList.toggle("hidden", !hasNext);
           if (hasNext) {
             const inText = formatCompactIn(slot.nextMin - nowMin);
-            if (r.nextPrefix.nodeValue !== "Next ") r.nextPrefix.nodeValue = "Next ";
+            if (r.nextPrefix.nodeValue !== "Next Depart. ") r.nextPrefix.nodeValue = "Next Depart. ";
             if (r.nextVal.textContent !== inText) r.nextVal.textContent = inText;
             if (r.nextVal.style.color !== zColor) r.nextVal.style.color = zColor;
           } else {
