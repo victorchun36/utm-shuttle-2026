@@ -214,6 +214,7 @@
       z-index: 0;
       background-color: #f1f3f4;
       overflow: hidden;
+      contain: strict;
     }
     #map-basemap-stage {
       position: absolute;
@@ -2257,20 +2258,13 @@
         if (forceCommit || !mapGestureActive || mapCommitted.k <= 0) {
           commitSvgViewBox(m);
         } else {
+          // While a gesture is active only the compositor transform changes (no viewBox rewrite = no layout).
+          // The SVG may look slightly soft at extreme zoom until the single commit at gesture end.
           const k = m.pxW / mapView.w;
           const ds = k / mapCommitted.k;
           const dtx = (mapCommitted.x - mapView.x) * k;
           const dty = (mapCommitted.y - mapView.y) * k;
-          if (
-            Math.abs(dtx) > m.pxW * 0.45 ||
-            Math.abs(dty) > m.pxH * 0.45 ||
-            ds > 1.8 ||
-            ds < 0.55
-          ) {
-            commitSvgViewBox(m);
-          } else {
-            utmMap.style.transform = `translate3d(${dtx.toFixed(2)}px, ${dty.toFixed(2)}px, 0px) scale(${ds.toFixed(6)})`;
-          }
+          utmMap.style.transform = `translate3d(${dtx.toFixed(2)}px, ${dty.toFixed(2)}px, 0px) scale(${ds.toFixed(6)})`;
         }
 
         const pannable = isMapPannable();
@@ -4943,7 +4937,7 @@
           setMapInteracting(true);
           scheduleMapViewportUpdate();
           if (mapWheelCommitTimer) clearTimeout(mapWheelCommitTimer);
-          mapWheelCommitTimer = setTimeout(commitMapViewportNow, 120);
+          mapWheelCommitTimer = setTimeout(commitMapViewportNow, 150);
         }, { passive: false });
 
         // Map Tracks & Background (unified delegated; clicking background never deselects active route)
