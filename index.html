@@ -489,7 +489,8 @@
             </span>
           </div>
           <div id="routes-bar-row" class="px-4 pt-0.5 pb-3 flex items-center gap-2 overflow-x-auto whitespace-nowrap touch-pan-x">
-            <div id="route-bar" aria-label="Choose a route" class="flex items-center gap-1.5">
+            <span class="text-xs font-semibold text-[var(--primary-foreground)] shrink-0">Routes</span>
+            <div id="route-bar" aria-label="Routes" class="flex items-center gap-1.5">
               <!-- Populated by JS -->
             </div>
           </div>
@@ -601,7 +602,7 @@
       const FALLBACK_WALK_MAX_M = 1200;    // Show direct walk fallback when no shuttle operates
       const BOARD_WALK_RADIUS_M = 600;     // Straight-line radius for candidate boarding stops
       const BOARD_FALLBACK_MAX_M = 1200;   // Max fallback distance to reach nearest served stop
-      const ALIGHT_WALK_MAX_M = 650;       // Max distance from nearest served stop if dest unserved today
+      const ALIGHT_WALK_MAX_M = 1100;      // Max distance from nearest served stop if dest unserved today
       const TRANSFER_BUFFER_MIN = 2;       // Min minutes between arriving leg 1 and boarding leg 2
       const TRANSFER_PENALTY_MIN = 5;      // Ranking penalty favoring direct routes over marginal transfers
       const GEO_RECOMPUTE_DELTA_M = 15;    // Recompute active trip when GPS moves > 15 m
@@ -1594,7 +1595,7 @@
         if (destServedToday) {
           alightTargets = [{ idx: destIdx, alightDistM: 0, alightWalkMin: 0 }];
         } else {
-          const maxAlightM = dest.isKeyPlace ? 900 : ALIGHT_WALK_MAX_M;
+          const maxAlightM = ALIGHT_WALK_MAX_M;
           const nearDest = LOCATIONS.slice(0, BUS_STOP_COUNT).map((loc, idx) => {
             const d = Math.round(haversineMeters(dest.lat, dest.lng, loc.lat, loc.lng));
             return { idx, distM: d, walkMin: estimateWalkMin(d), served: stopIsServedToday(idx) };
@@ -1998,6 +1999,27 @@
         return zones;
       }
 
+      function getDestFallbackInfo(destIdx, ctx) {
+        if (destIdx === null || destIdx === undefined) return null;
+        const dest = LOCATIONS[destIdx];
+        if (!dest) return null;
+        const topoMap = ROUTE_TOPOLOGY[ctx.mode];
+        const directZones = ctx.dayZones.filter((z) => topoMap[z] && topoMap[z].stopSet.has(destIdx));
+        if (directZones.length > 0) {
+          return { destIdx, zones: directZones, nearestStopIdx: destIdx, walkDistM: 0 };
+        }
+        let bestStop = null;
+        for (let idx = 0; idx < BUS_STOP_COUNT; idx++) {
+          const zones = ctx.dayZones.filter((z) => topoMap[z] && topoMap[z].stopSet.has(idx));
+          if (zones.length === 0) continue;
+          const d = Math.round(haversineMeters(dest.lat, dest.lng, LOCATIONS[idx].lat, LOCATIONS[idx].lng));
+          if (d <= ALIGHT_WALK_MAX_M && (!bestStop || d < bestStop.walkDistM)) {
+            bestStop = { destIdx, zones, nearestStopIdx: idx, walkDistM: d };
+          }
+        }
+        return bestStop || { destIdx, zones: [], nearestStopIdx: null, walkDistM: null };
+      }
+
       // Route SVG polyline geometry cache (for slicing exact ridden segments & directional flow)
       let routeTrackGeomCache = null;
 
@@ -2164,10 +2186,18 @@
         const topo = ROUTE_TOPOLOGY[ctx.mode] && ROUTE_TOPOLOGY[ctx.mode][leg.zone];
         if (!topo) return [leg.boardIdx, leg.alightIdx];
         if (topo.isLoop && leg.isLoopWrap) {
-          const posB = topo.seqB.indexOf(leg.boardIdx);
-          const posA = topo.seqA.indexOf(leg.alightIdx);
-          if (posB >= 0 && posA >= 0) {
-            return topo.seqB.slice(posB).concat(topo.seqA.slice(1, posA + 1));
+          if (leg.side === "a") {
+            const posA = topo.seqA.indexOf(leg.boardIdx);
+            const posB = topo.seqB.indexOf(leg.alightIdx);
+            if (posA >= 0 && posB >= 0) {
+              return topo.seqA.slice(posA).concat(topo.seqB.slice(1, posB + 1));
+            }
+          } else {
+            const posB = topo.seqB.indexOf(leg.boardIdx);
+            const posA = topo.seqA.indexOf(leg.alightIdx);
+            if (posB >= 0 && posA >= 0) {
+              return topo.seqB.slice(posB).concat(topo.seqA.slice(1, posA + 1));
+            }
           }
         }
         const seq = leg.side === "a" ? topo.seqA : topo.seqB;
@@ -2185,9 +2215,17 @@
 
         if (geom.isLoop) {
           if (leg.isLoopWrap) {
+            if (leg.side === "a") {
+              const posA = topo.seqA.indexOf(leg.boardIdx);
+              const posB = topo.seqB.indexOf(leg.alightIdx);
+              if (posA < 0 || posB <= 0) return [];
+              const sStart = geom.stopArcPos[posA];
+              const sEnd = geom.stopArcPos[topo.midIdx + posB];
+              return slicePolylineRange(geom.pts, geom.cum, sStart, sEnd);
+            }
             const posB = topo.seqB.indexOf(leg.boardIdx);
             const posA = topo.seqA.indexOf(leg.alightIdx);
-            if (posB < 0 || posA < 0) return [];
+            if (posB < 0 || posA <= 0) return [];
             const sStart = geom.stopArcPos[topo.midIdx + posB];
             const sEnd = geom.stopArcPos[posA];
             const part1 = slicePolylineRange(geom.pts, geom.cum, sStart, geom.total);
@@ -2299,6 +2337,36 @@
             fitMapToBBox(bbox, 4.2);
             return;
           }
+        } else if (state.destLocIdx !== null && LOCATIONS[state.destLocIdx]) {
+          const fb = getDestFallbackInfo(state.destLocIdx, ctx);
+          const dest = LOCATIONS[state.destLocIdx];
+          if (fb && fb.zones.length > 0 && state.zone !== null && ctx.dayZones.includes(state.zone)) {
+            const fbKey = `dest-route:${state.weekday}:${state.destLocIdx}:${state.zone}`;
+            if (fbKey === lastRouteFitKey) return;
+            lastRouteFitKey = fbKey;
+            const rBox = getRouteTrackBBox(state.zone, ctx.mode);
+            if (rBox) {
+              fitMapToBBox({
+                minX: Math.min(rBox.minX, dest.x),
+                minY: Math.min(rBox.minY, dest.y),
+                maxX: Math.max(rBox.maxX, dest.x),
+                maxY: Math.max(rBox.maxY, dest.y)
+              }, 3.2);
+              return;
+            }
+          }
+          const unservedKey = `dest-pin:${state.weekday}:${state.destLocIdx}:${geo.status === "ready" ? 1 : 0}`;
+          if (unservedKey === lastRouteFitKey) return;
+          lastRouteFitKey = unservedKey;
+          const bbox = { minX: dest.x, minY: dest.y, maxX: dest.x, maxY: dest.y };
+          if (geo.status === "ready" && geo.insideBounds) {
+            bbox.minX = Math.min(bbox.minX, geo.svgX);
+            bbox.minY = Math.min(bbox.minY, geo.svgY);
+            bbox.maxX = Math.max(bbox.maxX, geo.svgX);
+            bbox.maxY = Math.max(bbox.maxY, geo.svgY);
+          }
+          fitMapToBBox(bbox, 3.6);
+          return;
         }
 
         const key = state.zone === null ? "" : `route:${state.weekday}:${state.zone}`;
@@ -2459,14 +2527,23 @@
       // =========================================================================
       // 6. Feature Controllers (Geolocation, Trip Planner & Location Search)
       // =========================================================================
-      function syncStateZoneWithActiveTrip() {
+      function syncStateZoneWithActiveTrip(ctx) {
         const opt = getActiveTripOption();
-        if (!opt) return;
-        if (opt.legs && opt.legs.length > 0) {
-          const leg = opt.legs[state.focusedLegIdx] || opt.legs[0];
-          state.zone = leg.zone;
-        } else if (!state.zone || !MODE_CONFIG[currentMode()].zones[state.zone]) {
-          state.zone = getDefaultZone();
+        if (opt) {
+          if (opt.legs && opt.legs.length > 0) {
+            const leg = opt.legs[state.focusedLegIdx] || opt.legs[0];
+            state.zone = leg.zone;
+          } else if (!state.zone || !MODE_CONFIG[currentMode()].zones[state.zone]) {
+            state.zone = getDefaultZone();
+          }
+          return;
+        }
+        if (state.destLocIdx !== null) {
+          const snap = ctx || getContextSnapshot();
+          const fb = getDestFallbackInfo(state.destLocIdx, snap);
+          if (fb && fb.zones.length > 0 && !fb.zones.includes(state.zone)) {
+            state.zone = fb.zones[0];
+          }
         }
       }
 
@@ -2477,6 +2554,7 @@
         }
         if (geo.status !== "ready" || geo.lat === null || geo.lng === null) {
           state.tripResult = null;
+          syncStateZoneWithActiveTrip();
           return;
         }
         const prevOpt = !resetSelection ? getActiveTripOption() : null;
@@ -2547,6 +2625,7 @@
         if (nearest.distM > CAMPUS_MAX_DIST_M) {
           geo.status = "out_of_campus";
           state.tripResult = null;
+          if (state.destLocIdx !== null) syncStateZoneWithActiveTrip();
         } else {
           geo.status = "ready";
           if (state.destLocIdx !== null && (!wasReady || movedEnough || !state.tripResult)) {
@@ -2575,6 +2654,7 @@
         }
         if (geo.status !== "ready") {
           state.tripResult = null;
+          if (state.destLocIdx !== null) syncStateZoneWithActiveTrip();
         }
         render();
       }
@@ -2767,6 +2847,7 @@
           state.selectedOptionIdx = 0;
           state.focusedLegIdx = 0;
           if (geo.status === "idle" || geo.status === "error") {
+            syncStateZoneWithActiveTrip();
             startGeolocation(true);
           } else {
             recomputeActiveTrip(true);
@@ -2861,6 +2942,7 @@
         const nextLineHtml = `<div class="flex items-center gap-3"><img src="${UTM_BUS_GRAPHIC}" alt="UTM Shuttle Bus" draggable="false" class="h-12 sm:h-14 w-auto object-contain shrink-0 select-none pointer-events-none" /><div class="flex flex-col gap-0.5 min-w-0"><div class="font-bold text-[var(--table-header)] leading-snug">Next Departure:</div>${nextBodyHtml}</div></div>`;
 
         routeInfo.innerHTML = `
+          <div class="font-bold text-[var(--table-header)] leading-snug">Terminals &amp; Stops:</div>
           <div style="color:${zColor};" class="text-sm font-bold leading-snug">${info.endpoints}</div>
           <div class="text-[var(--muted-foreground)] leading-relaxed">${stopsHtml}</div>
         `;
@@ -3149,9 +3231,9 @@
         return drawnCount > 0;
       }
 
-      function renderTripWalkLayer(activeOpt) {
+      function renderTripWalkLayer(activeOpt, fallbackDest) {
         layerTripWalk.innerHTML = "";
-        if (!activeOpt || state.destLocIdx === null) return;
+        if (state.destLocIdx === null) return;
         const dest = LOCATIONS[state.destLocIdx];
         if (!dest) return;
 
@@ -3164,6 +3246,16 @@
             class: "trip-walk-line"
           }));
         };
+
+        if (!activeOpt) {
+          if (fallbackDest && fallbackDest.nearestStopIdx !== null && fallbackDest.nearestStopIdx !== state.destLocIdx) {
+            const nearStop = LOCATIONS[fallbackDest.nearestStopIdx];
+            if (nearStop) {
+              drawDash(nearStop.x, nearStop.y, dest.x, dest.y);
+            }
+          }
+          return;
+        }
 
         if (activeOpt.type === "walk" || activeOpt.type === "arrived") {
           if (geo.status === "ready" && geo.insideBounds) {
@@ -3187,11 +3279,12 @@
         }
       }
 
-      function renderRoutePins(ctx) {
+      function renderRoutePins(ctx, fallbackDest) {
         const activeOpt = getActiveTripOption();
         const isTripMode = state.destLocIdx !== null && Boolean(activeOpt);
+        const isDestFallback = !isTripMode && Boolean(fallbackDest);
 
-        if (!isTripMode && state.zone === null) {
+        if (!isTripMode && !isDestFallback && state.zone === null) {
           layerRoutePins.innerHTML = "";
           staticNodeEls.forEach((el) => {
             el.style.opacity = "";
@@ -3268,6 +3361,54 @@
               roleInfo
             });
           });
+        } else if (isDestFallback) {
+          const destIdx = fallbackDest.destIdx;
+          const destRole = {
+            role: "dest",
+            prefix: "Dest · ",
+            pinFill: "#d90429",
+            pillCls: "route-pin-pill is-dest",
+            priority: 4
+          };
+          if (fallbackDest.zones.length > 0 && state.zone !== null) {
+            const info = ctx.modeCfg.routeInfo[state.zone];
+            const terminalSet = new Set(
+              (info && info.terminals ? info.terminals : []).map((t) => STOP_TO_LOC_NAME[t] || t)
+            );
+            LOCATIONS.forEach((loc, idx) => {
+              const zones = isWeekend ? loc.weekendZones : loc.weekdayZones;
+              if (zones.includes(state.zone)) {
+                let roleInfo = null;
+                if (idx === destIdx) {
+                  roleInfo = destRole;
+                } else if (fallbackDest.nearestStopIdx === idx && idx !== destIdx) {
+                  roleInfo = {
+                    role: "alight",
+                    prefix: "Off · ",
+                    pinFill: "var(--table-header)",
+                    pillCls: "route-pin-pill",
+                    priority: 2
+                  };
+                }
+                activeIndices.add(String(idx));
+                activeStops.push({
+                  idx,
+                  loc,
+                  isTerminal: Boolean(roleInfo) || terminalSet.has(loc.name),
+                  roleInfo
+                });
+              }
+            });
+          }
+          if (!activeIndices.has(String(destIdx)) && LOCATIONS[destIdx]) {
+            activeIndices.add(String(destIdx));
+            activeStops.push({
+              idx: destIdx,
+              loc: LOCATIONS[destIdx],
+              isTerminal: true,
+              roleInfo: destRole
+            });
+          }
         } else {
           const info = ctx.modeCfg.routeInfo[state.zone];
           const terminalSet = new Set(
@@ -3507,6 +3648,10 @@
         );
 
         const activeOpt = getActiveTripOption();
+        const fallbackDest = state.destLocIdx !== null && !activeOpt
+          ? getDestFallbackInfo(state.destLocIdx, ctx)
+          : null;
+        const isUnservedDest = Boolean(fallbackDest && fallbackDest.zones.length === 0);
         const isWalkOrArrivedTrip = Boolean(activeOpt && (activeOpt.type === "walk" || activeOpt.type === "arrived"));
         const tripZones = getTripHighlightZones(activeOpt);
         const hasSegOverlay = !isWalkOrArrivedTrip && tripZones.length > 0
@@ -3521,7 +3666,7 @@
         });
         activeTracks.forEach((el) => {
           const z = el.dataset.zone;
-          if (isWalkOrArrivedTrip) {
+          if (isWalkOrArrivedTrip || isUnservedDest) {
             el.style.display = "none";
             el.style.opacity = "0";
             el.classList.remove("is-selected", "is-trip-secondary");
@@ -3541,8 +3686,8 @@
           }
         });
 
-        renderTripWalkLayer(activeOpt);
-        renderRoutePins(ctx);
+        renderTripWalkLayer(activeOpt, fallbackDest);
+        renderRoutePins(ctx, fallbackDest);
         renderUserLocationOnMap();
       }
 
@@ -3564,7 +3709,7 @@
           routePlannerCard.style.borderLeftColor = color;
         };
 
-        const walkIconSvg = `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" class="text-[var(--muted-foreground)] shrink-0" aria-hidden="true"><circle cx="13" cy="4.5" r="2"></circle><path d="M10 21l2-6-3-3 2-4 3 2 3-1"></path><path d="M15 21l-1.5-5"></path><path d="M8 12l-2 3"></path></svg>`;
+        const walkIconSvg = `<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" class="text-blue-600 shrink-0" aria-hidden="true"><circle cx="13" cy="4.5" r="2"></circle><path d="M10 21l2-6-3-3 2-4 3 2 3-1"></path><path d="M15 21l-1.5-5"></path><path d="M8 12l-2 3"></path></svg>`;
 
         if (geo.status === "locating" || geo.status === "idle") {
           setAccent("#2563eb");
@@ -3606,13 +3751,14 @@
           const zInfo = zoneCfg[leg.zone];
           const zColor = zInfo ? zInfo.color : "var(--primary)";
           const label = leg.bus || (zInfo ? zInfo.label : leg.zone);
+          const inner = `<span aria-hidden="true" class="text-[11px] leading-none">🚌</span><span>${escapeHtml(label)}</span>`;
           if (isMulti) {
             const focusCls = state.focusedLegIdx === lIdx
               ? "ring-2 ring-offset-1 ring-[var(--primary)]"
               : "opacity-80 hover:opacity-100";
-            return `<button type="button" data-trip-leg="${lIdx}" style="background-color:${zColor};color:#ffffff;" class="px-2 py-0.5 rounded-md text-xs font-bold leading-none whitespace-nowrap shadow-sm transition cursor-pointer ${focusCls}">${escapeHtml(label)}</button>`;
+            return `<button type="button" data-trip-leg="${lIdx}" style="background-color:${zColor};color:#ffffff;" class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-xs font-bold leading-none whitespace-nowrap shadow-sm transition cursor-pointer ${focusCls}">${inner}</button>`;
           }
-          return `<span style="background-color:${zColor};color:#ffffff;" class="px-2 py-0.5 rounded-md text-xs font-bold leading-none whitespace-nowrap shadow-sm">${escapeHtml(label)}</span>`;
+          return `<span style="background-color:${zColor};color:#ffffff;" class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-xs font-bold leading-none whitespace-nowrap shadow-sm">${inner}</span>`;
         };
 
         const renderAltChipInner = (o) => {
@@ -3627,38 +3773,48 @@
           }).join(`<span class="text-[var(--placeholder)] mx-0.5">›</span>`);
         };
 
-        // Line 1: Plain everyday guidance (left) + status/distance (right; no estimated bus times shown)
+        // Line 1: Compact visual step chain (left) + status badge (right; no estimated bus times shown)
         let leftHtml = "";
         let rightHtml = "";
 
-        const buildAlightWalkHtml = (lastLeg) => {
-          if (!lastLeg || lastLeg.alightIdx === state.destLocIdx) return "";
-          const aShort = LOCATIONS[lastLeg.alightIdx].short || LOCATIONS[lastLeg.alightIdx].name;
-          if (opt.alightDistM <= 40) {
-            return `<span class="inline-flex items-center gap-1 whitespace-nowrap"><span class="text-[var(--placeholder)]">→</span><span>off at</span><strong class="text-[13px] font-bold text-[var(--foreground)]">${escapeHtml(aShort)}</strong></span>`;
+        const dShort = dest.short || dest.name;
+        const renderNode = (dotCls, label, isStrong = true) => {
+          const textCls = isStrong
+            ? "text-[12.5px] font-bold text-[var(--foreground)]"
+            : "text-[11px] font-semibold text-[var(--muted-foreground)]";
+          return `<span class="inline-flex items-center gap-1 whitespace-nowrap"><span class="w-2 h-2 rounded-full shrink-0 ${dotCls}"></span><span class="${textCls}">${escapeHtml(label)}</span></span>`;
+        };
+        const renderWalkStep = (distM) =>
+          `<span class="inline-flex items-center gap-1 text-[11px] font-semibold text-blue-600 whitespace-nowrap"><span class="w-2.5 border-t-[1.5px] border-dashed border-blue-500/70"></span><span class="inline-flex items-center gap-0.5">${walkIconSvg}${distM > 25 ? `<span>${formatMeters(distM)}</span>` : ""}</span><span class="w-2.5 border-t-[1.5px] border-dashed border-blue-500/70"></span></span>`;
+        const renderBusHop = (leg, lIdx, isMulti) => {
+          const zColor = (zoneCfg[leg.zone] && zoneCfg[leg.zone].color) || "var(--primary)";
+          return `<span class="inline-flex items-center gap-1 whitespace-nowrap"><span class="w-2 h-[2px] rounded-full opacity-55" style="background-color:${zColor};"></span>${renderBusBadge(leg, lIdx, isMulti)}<svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="${zColor}" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" class="opacity-75 -ml-0.5 shrink-0" aria-hidden="true"><polyline points="9 6 15 12 9 18"></polyline></svg></span>`;
+        };
+        const buildEndSteps = (lastLeg) => {
+          if (!lastLeg || lastLeg.alightIdx === state.destLocIdx) {
+            return renderNode("bg-[#d90429] ring-2 ring-[#d90429]/20", dShort, true);
           }
-          return `<span class="inline-flex items-center gap-1 whitespace-nowrap"><span class="text-[var(--placeholder)]">→</span><span>off at</span><strong class="text-[13px] font-bold text-[var(--foreground)]">${escapeHtml(aShort)}</strong><span class="text-[var(--placeholder)]">·</span><span>walk ${formatMeters(opt.alightDistM)}</span></span>`;
+          const aShort = LOCATIONS[lastLeg.alightIdx].short || LOCATIONS[lastLeg.alightIdx].name;
+          return `${renderNode("bg-[var(--table-header)]", aShort, true)}${renderWalkStep(opt.alightDistM)}${renderNode("bg-[#d90429] ring-2 ring-[#d90429]/20", dShort, true)}`;
         };
 
         if (opt.type === "arrived") {
           setAccent("#15803d");
-          leftHtml = `<div class="flex items-center gap-1.5 text-emerald-700 font-semibold"><span class="w-2 h-2 rounded-full bg-emerald-600 shrink-0"></span><span>You're already at ${escapeHtml(dest.short || dest.name)}</span></div>`;
+          leftHtml = `<div class="flex items-center gap-1.5 text-emerald-700 font-semibold"><span class="w-2 h-2 rounded-full bg-emerald-600 shrink-0"></span><span>You're at ${escapeHtml(dShort)}</span></div>`;
           rightHtml = `<span class="font-mono tabular-nums text-xs font-semibold text-[var(--muted-foreground)] whitespace-nowrap">${formatMeters(opt.boardDistM)}</span>`;
         } else if (opt.type === "walk") {
           setAccent("#2563eb");
-          leftHtml = `<div class="flex items-center gap-1.5 text-[var(--muted-foreground)]">${walkIconSvg}<span>Walk straight to</span><strong class="text-[13px] font-bold text-[var(--foreground)]">${escapeHtml(dest.short || dest.name)}</strong></div>`;
-          rightHtml = `<span class="font-mono tabular-nums text-[13px] font-bold text-blue-600 whitespace-nowrap">${formatMeters(opt.boardDistM)}</span>`;
+          leftHtml = `<div class="flex flex-wrap items-center gap-x-1.5 gap-y-1.5 leading-snug">${renderNode("bg-blue-600 ring-2 ring-blue-600/20", "You", false)}${renderWalkStep(opt.boardDistM)}${renderNode("bg-[#d90429] ring-2 ring-[#d90429]/20", dShort, true)}</div>`;
+          rightHtml = "";
         } else if (opt.type === "direct") {
           const leg = opt.legs[0];
           const zInfo = zoneCfg[leg.zone];
           const zColor = zInfo ? zInfo.color : "var(--primary)";
           setAccent(zColor);
           const bShort = LOCATIONS[leg.boardIdx].short || LOCATIONS[leg.boardIdx].name;
-          const alightWalkHtml = buildAlightWalkHtml(leg);
           leftHtml = `
-            <div class="flex flex-wrap items-center gap-x-1.5 gap-y-1 leading-snug text-xs text-[var(--muted-foreground)]">
-              <span class="inline-flex items-center gap-1 whitespace-nowrap">${walkIconSvg}<span>Walk to</span><strong class="text-[13px] font-bold text-[var(--foreground)]">${escapeHtml(bShort)}</strong><span class="text-[var(--placeholder)]">·</span><span>get on</span>${renderBusBadge(leg, 0, false)}</span>
-              ${alightWalkHtml}
+            <div class="flex flex-wrap items-center gap-x-1.5 gap-y-1.5 leading-snug">
+              ${renderNode("bg-blue-600 ring-2 ring-blue-600/20", "You", false)}${renderWalkStep(opt.boardDistM)}${renderNode("bg-[#15803d]", bShort, true)}${renderBusHop(leg, 0, false)}${buildEndSteps(leg)}
             </div>`;
           rightHtml = !leg.hasDeparture
             ? `<span class="text-[11px] font-semibold text-amber-700 whitespace-nowrap shrink-0">No more buses</span>`
@@ -3673,12 +3829,9 @@
           setAccent(focusColor);
           const bShort = LOCATIONS[leg1.boardIdx].short || LOCATIONS[leg1.boardIdx].name;
           const tShort = LOCATIONS[opt.transferStopIdx].short || LOCATIONS[opt.transferStopIdx].name;
-          const alightWalkHtml = buildAlightWalkHtml(leg2);
           leftHtml = `
-            <div class="flex flex-wrap items-center gap-x-1.5 gap-y-1 leading-snug text-xs text-[var(--muted-foreground)]">
-              <span class="inline-flex items-center gap-1 whitespace-nowrap">${walkIconSvg}<span>Walk to</span><strong class="text-[13px] font-bold text-[var(--foreground)]">${escapeHtml(bShort)}</strong><span class="text-[var(--placeholder)]">·</span><span>get on</span>${renderBusBadge(leg1, 0, true)}</span>
-              <span class="inline-flex items-center gap-1 whitespace-nowrap"><span class="text-amber-600 font-bold">→</span><span>change at</span><strong class="text-[13px] font-bold text-[var(--foreground)]">${escapeHtml(tShort)}</strong><span class="text-[var(--placeholder)]">to</span>${renderBusBadge(leg2, 1, true)}</span>
-              ${alightWalkHtml}
+            <div class="flex flex-wrap items-center gap-x-1.5 gap-y-1.5 leading-snug">
+              ${renderNode("bg-blue-600 ring-2 ring-blue-600/20", "You", false)}${renderWalkStep(opt.boardDistM)}${renderNode("bg-[#15803d]", bShort, true)}${renderBusHop(leg1, 0, true)}${renderNode("bg-[#d97706]", tShort, true)}${renderBusHop(leg2, 1, true)}${buildEndSteps(leg2)}
             </div>`;
           rightHtml = !leg1.hasDeparture
             ? `<span class="text-[11px] font-semibold text-amber-700 whitespace-nowrap shrink-0">No more buses</span>`
@@ -3786,8 +3939,8 @@
 
         const zColor = ctx.modeCfg.zones[state.zone].color;
         const [termA, termB] = ctx.modeCfg.routeInfo[state.zone].terminals;
-        const dirA = `${termA} → ${termB}`;
-        const dirB = `${termB} → ${termA}`;
+        const dirA = `From ${termA} to ${termB}`;
+        const dirB = `From ${termB} to ${termA}`;
         const model = buildScheduleModel(zoneBuses, termA, dirA, dirB);
 
         const statusHtml = `<span class="font-semibold">All Upcoming Departures</span>`;
