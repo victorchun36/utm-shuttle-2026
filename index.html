@@ -117,18 +117,12 @@
       cursor: grabbing;
     }
 
-    /* User Live GPS Beacon & Trip Overlays */
-    @keyframes user-loc-pulse {
-      0%   { opacity: 0.65; transform: scale(1); }
-      100% { opacity: 0; transform: scale(2.8); }
-    }
+    /* User Live GPS Beacon & Trip Overlays (static halo: no infinite animation, so the idle map does not repaint) */
     .user-loc-pulse {
       transform-box: fill-box;
       transform-origin: center;
-      animation: user-loc-pulse 2.2s ease-out infinite;
-    }
-    #utm-map[data-interacting="1"] .user-loc-pulse {
-      animation-play-state: paused;
+      transform: scale(1.9);
+      opacity: 0.5;
     }
     .trip-walk-line {
       stroke: #2563eb;
@@ -191,27 +185,16 @@
       overflow: hidden;
       font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "SF Pro Display", "Helvetica Neue", system-ui, sans-serif;
     }
+    /* Solid near-opaque panels: no backdrop-filter (it re-blurs the map on every frame and keeps the GPU busy) */
     .apple-glass {
-      background-color: rgba(255, 255, 255, 0.86);
-      -webkit-backdrop-filter: saturate(180%) blur(20px);
-      backdrop-filter: saturate(180%) blur(20px);
+      background-color: rgba(255, 255, 255, 0.96);
       border: 1px solid rgba(17, 24, 39, 0.08);
       box-shadow: 0 4px 20px rgba(17, 24, 39, 0.10), 0 1px 2px rgba(17, 24, 39, 0.05);
     }
     .apple-glass-strong {
-      background-color: rgba(255, 255, 255, 0.94);
-      -webkit-backdrop-filter: saturate(180%) blur(24px);
-      backdrop-filter: saturate(180%) blur(24px);
+      background-color: rgba(255, 255, 255, 0.98);
       border: 1px solid rgba(17, 24, 39, 0.09);
       box-shadow: 0 12px 32px rgba(17, 24, 39, 0.15), 0 2px 6px rgba(17, 24, 39, 0.06);
-    }
-    @supports not (backdrop-filter: blur(1px)) {
-      .apple-glass {
-        background-color: rgba(255, 255, 255, 0.96);
-      }
-      .apple-glass-strong {
-        background-color: rgba(255, 255, 255, 0.98);
-      }
     }
     #routes-bar-row::-webkit-scrollbar,
     .trip-tabs::-webkit-scrollbar,
@@ -330,6 +313,16 @@
       #loc-search {
         height: 44px;
         font-size: 16px;
+      }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      *,
+      *::before,
+      *::after {
+        animation-duration: 0.01ms !important;
+        animation-iteration-count: 1 !important;
+        transition-duration: 0.01ms !important;
+        scroll-behavior: auto !important;
       }
     }
   </style>
