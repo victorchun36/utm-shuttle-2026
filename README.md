@@ -12,11 +12,13 @@ Interactive campus shuttle map, live trip planner, and timetable for Universiti 
 - **Official Schedule Posters** — Lazy-loaded WebP carousel of official UTM Fleet posters, opening directly to today's schedule.
 - **Quick Feedback** — Compact **Give Feedback** modal (`👍` / `👎` + optional comment) connected to Google Sheets via Google Apps Script.
 - **Add to Home Screen Ready** — Single-page static bundle with precompiled CSS (no runtime CDN) and `manifest.webmanifest` + app icons for mobile installation.
+- **Offline-Ready** — `sw.js` precaches the app shell (HTML, CSS, basemaps, posters) on first visit, serves repeat opens straight from the cache, and keeps the timetable, map and trip planner working without a network connection.
 
 ## Project Structure
 
 ```text
 ├── index.html             # Single-page app (markup, inline critical styles, map SVG, routing & schedule engine)
+├── sw.js                  # Service worker: offline app-shell cache
 ├── assets/
 │   ├── app.css            # Prebuilt minified Tailwind CSS
 │   ├── map-campus-lite.webp
@@ -40,6 +42,10 @@ npm run build:css    # runs: tailwindcss -i src/input.css -o assets/app.css --mi
 ```
 
 Classes referenced only inside JavaScript strings are listed in `tailwind.config.js` → `safelist`.
+
+### Offline Cache
+
+`sw.js` precaches the shell listed in its `SHELL` array on install and serves cache-first; entries older than `MAX_AGE_MS` refresh in the background on the next visit. After changing any precached file (`index.html`, `assets/*`, icons, manifest), bump `CACHE` in `sw.js` (`utm-shuttle-v1` → `utm-shuttle-v2`) so returning visitors drop the old cache — otherwise they keep the previous shell until the background refresh catches up.
 
 ### Feedback Endpoint (Optional for Forks)
 

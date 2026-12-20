@@ -5954,6 +5954,12 @@
         if (typeof requestIdleCallback === "function") requestIdleCallback(decodeOuter, { timeout: 600 });
         else setTimeout(decodeOuter, 120);
       }
+
+      if (typeof navigator !== "undefined" && "serviceWorker" in navigator) {
+        window.addEventListener("load", () => {
+          navigator.serviceWorker.register("sw.js").catch(() => {});
+        });
+      }
     })();
   </script>
 </body>
