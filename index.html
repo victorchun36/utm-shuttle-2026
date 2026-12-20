@@ -111,6 +111,10 @@
       fill: #ffffff;
       stroke: none;
     }
+    .route-pin-label.is-terminal.is-target {
+      fill: #111827;
+      stroke: none;
+    }
     #utm-map.is-zoomed {
       cursor: grab;
     }
@@ -179,8 +183,11 @@
     .route-pin-pill.is-transfer {
       fill: #d97706;
     }
-    .route-pin-pill.is-dest {
+    .route-pin-pill.is-off {
       fill: #d90429;
+    }
+    .route-pin-pill.is-target {
+      fill: #eab308;
     }
 
     /* Bottom-sheet drawer (the maroon Routes bar is the handle) */
@@ -3300,8 +3307,24 @@
         const activeIndices = new Set();
         const activeStops = [];
 
+        const offRole = {
+          role: "off",
+          prefix: "Off · ",
+          pinFill: "#d90429",
+          pillCls: "route-pin-pill is-off",
+          priority: 4
+        };
+        const targetRole = {
+          role: "target",
+          prefix: "",
+          pinFill: "#eab308",
+          pillCls: "route-pin-pill is-target",
+          labelCls: "route-pin-label is-terminal is-target",
+          priority: 4
+        };
+
         if (isTripMode) {
-          const specialRole = new Map(); // locIdx -> { role, tagText, pinFill, pillCls, priority }
+          const specialRole = new Map(); // locIdx -> { role, prefix, pinFill, pillCls, labelCls?, priority }
           const destIdx = state.destLocIdx;
           if (activeOpt.legs && activeOpt.legs.length > 0) {
             const boardIdx = activeOpt.legs[0].boardIdx;
@@ -3322,23 +3345,13 @@
               });
             }
             const lastLeg = activeOpt.legs[activeOpt.legs.length - 1];
+            specialRole.set(lastLeg.alightIdx, offRole);
             if (lastLeg.alightIdx !== destIdx) {
-              specialRole.set(lastLeg.alightIdx, {
-                role: "alight",
-                prefix: "Off · ",
-                pinFill: "var(--table-header)",
-                pillCls: "route-pin-pill",
-                priority: 2
-              });
+              specialRole.set(destIdx, targetRole);
             }
+          } else {
+            specialRole.set(destIdx, targetRole);
           }
-          specialRole.set(destIdx, {
-            role: "dest",
-            prefix: "Dest · ",
-            pinFill: "#d90429",
-            pillCls: "route-pin-pill is-dest",
-            priority: 4
-          });
 
           // Include only intermediate stops actually passed along the ridden leg(s) + key trip stops
           const stopSet = new Set(specialRole.keys());
@@ -3363,13 +3376,7 @@
           });
         } else if (isDestFallback) {
           const destIdx = fallbackDest.destIdx;
-          const destRole = {
-            role: "dest",
-            prefix: "Dest · ",
-            pinFill: "#d90429",
-            pillCls: "route-pin-pill is-dest",
-            priority: 4
-          };
+          const destRole = fallbackDest.nearestStopIdx === destIdx ? offRole : targetRole;
           if (fallbackDest.zones.length > 0 && state.zone !== null) {
             const info = ctx.modeCfg.routeInfo[state.zone];
             const terminalSet = new Set(
@@ -3382,13 +3389,7 @@
                 if (idx === destIdx) {
                   roleInfo = destRole;
                 } else if (fallbackDest.nearestStopIdx === idx && idx !== destIdx) {
-                  roleInfo = {
-                    role: "alight",
-                    prefix: "Off · ",
-                    pinFill: "var(--table-header)",
-                    pillCls: "route-pin-pill",
-                    priority: 2
-                  };
+                  roleInfo = offRole;
                 }
                 activeIndices.add(String(idx));
                 activeStops.push({
@@ -3442,8 +3443,8 @@
         const labelsGroup = createSvgEl("g", { class: "route-pin-labels" });
 
         const pinMeta = activeStops.map((s) => {
-          const isDest = s.roleInfo && s.roleInfo.role === "dest";
-          const scale = isDest ? 1.3 : (s.isTerminal ? 1.22 : 0.96);
+          const isKeyPin = s.roleInfo && (s.roleInfo.role === "off" || s.roleInfo.role === "target");
+          const scale = isKeyPin ? 1.3 : (s.isTerminal ? 1.22 : 0.96);
           const pinH = 28 * scale;
           const pinHW = 10 * scale;
           return {
@@ -3577,7 +3578,7 @@
               rx: "6"
             });
             const textEl = createSvgEl("text", {
-              class: "route-pin-label is-terminal",
+              class: (p.roleInfo && p.roleInfo.labelCls) ? p.roleInfo.labelCls : "route-pin-label is-terminal",
               "data-loc-idx": p.idx,
               x: best.x.toFixed(1),
               y: best.y.toFixed(1),
@@ -3786,18 +3787,22 @@
           return `<span class="inline-flex items-center gap-1 whitespace-nowrap"><span class="w-2 h-2 rounded-full shrink-0 ${dotCls}"></span><span class="${textCls}">${escapeHtml(label)}</span></span>`;
         };
         const youNode = renderNode("bg-blue-600 ring-2 ring-blue-600/20", "You", false);
-        const destNode = renderNode("bg-[#d90429] ring-2 ring-[#d90429]/20", dShort, true);
+        const renderOffNode = (label) => renderNode("bg-[#d90429] ring-2 ring-[#d90429]/20", label, true);
+        const targetNode = renderNode("bg-[#eab308] ring-2 ring-[#eab308]/30", dShort, true);
         const renderWalkStep = (distM) =>
           `<span style="background-color:#2563eb;color:#ffffff;" class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-xs font-bold leading-none whitespace-nowrap shadow-sm">${walkIconSvg}${distM > 25 ? `<span>${formatMeters(distM)}</span>` : ""}</span>`;
         const buildEndSteps = (lastLeg) => {
-          if (!lastLeg || lastLeg.alightIdx === state.destLocIdx) {
-            return [destNode];
+          if (!lastLeg) {
+            return [targetNode];
+          }
+          if (lastLeg.alightIdx === state.destLocIdx) {
+            return [renderOffNode(dShort)];
           }
           const aShort = LOCATIONS[lastLeg.alightIdx].short || LOCATIONS[lastLeg.alightIdx].name;
           return [
-            renderNode("bg-[var(--table-header)] ring-2 ring-[#6b0f1a]/20", aShort, true),
+            renderOffNode(aShort),
             renderWalkStep(opt.alightDistM),
-            destNode
+            targetNode
           ];
         };
 
@@ -3807,7 +3812,7 @@
           rightHtml = `<span class="font-mono tabular-nums text-xs font-semibold text-[var(--muted-foreground)] whitespace-nowrap">${formatMeters(opt.boardDistM)}</span>`;
         } else if (opt.type === "walk") {
           setAccent("#2563eb");
-          leftHtml = `<div class="flex flex-wrap items-center gap-x-1.5 gap-y-1.5 leading-snug">${[youNode, renderWalkStep(opt.boardDistM), destNode].join(stepSep)}</div>`;
+          leftHtml = `<div class="flex flex-wrap items-center gap-x-1.5 gap-y-1.5 leading-snug">${[youNode, renderWalkStep(opt.boardDistM), targetNode].join(stepSep)}</div>`;
           rightHtml = "";
         } else if (opt.type === "direct") {
           const leg = opt.legs[0];
