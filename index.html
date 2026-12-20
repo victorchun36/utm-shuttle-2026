@@ -3266,7 +3266,7 @@
               : (isOther ? "leading-snug opacity-45 inline-flex items-baseline gap-x-2 gap-y-0.5 flex-wrap tabular-nums" : "leading-snug inline-flex items-baseline gap-x-2 gap-y-0.5 flex-wrap tabular-nums");
             const parts = [];
             if (slot.lastMin !== null) {
-              parts.push(`<span class="text-[var(--muted-foreground)] whitespace-nowrap">Last <strong class="font-bold text-[var(--foreground)]/85">${formatCompactAgo(nowMin - slot.lastMin)}</strong></span>`);
+              parts.push(`<span class="text-[var(--muted-foreground)] whitespace-nowrap">Last <strong style="color:${zColor};" class="font-bold">${formatCompactAgo(nowMin - slot.lastMin)}</strong></span>`);
             }
             if (slot.nextMin !== null) {
               parts.push(`<span class="text-[var(--muted-foreground)] whitespace-nowrap">Next <strong style="color:${zColor};" class="font-bold">${formatCompactIn(slot.nextMin - nowMin)}</strong></span>`);
