@@ -3876,9 +3876,9 @@
             const xe = xs[xs.length - 1];
             const yn = y + rowGap;
             if (r % 2 === 0) {
-              d += ` H ${xe + R} A ${R} ${R} 0 0 1 ${xe + R} ${y + R} V ${yn - R} A ${R} ${R} 0 0 1 ${xe} ${yn}`;
+              d += ` A ${R} ${R} 0 0 1 ${xe + R} ${y + R} V ${yn - R} A ${R} ${R} 0 0 1 ${xe} ${yn}`;
             } else {
-              d += ` H ${xe - R} A ${R} ${R} 0 0 0 ${xe - R} ${y + R} V ${yn - R} A ${R} ${R} 0 0 0 ${xe} ${yn}`;
+              d += ` A ${R} ${R} 0 0 0 ${xe - R} ${y + R} V ${yn - R} A ${R} ${R} 0 0 0 ${xe} ${yn}`;
             }
           }
           for (let j = 0; j < xs.length; j++) {
