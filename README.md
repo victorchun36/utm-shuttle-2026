@@ -1,14 +1,12 @@
 # UTM Shuttle Bus · 2026/2027
 
-**68 places · 10 routes · 0 runtime dependencies · works offline**
-
 A Moovit for the UTM campus shuttle — pick a destination, get the steps to get there. Static web app for Universiti Teknologi Malaysia (UTM), Johor Bahru.
 
 **Live:** https://victorchun36.github.io/utm-shuttle-2026/
 
 ![Demo: typing a destination shows walk → board → alight steps and highlights the ride on the map](docs/demo.gif)
 
-## Why
+## Problem & Purpose statement
 
 UTM's shuttle timetable is organised around buses, not journeys: three route sets across the week (Mon·Wed·Fri, Tue·Thu, weekends with only Route E), departure times that shift by day, Friday-only cancellations, a Friday 12:40–14:00 break, night-only trips. Before boarding one bus, a student has to work out which route, on which day, from which stop, at which time — and that much friction quietly puts a service they are entitled to out of reach.
 
