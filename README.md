@@ -34,7 +34,7 @@ The route graph, schedule and planner are plain JavaScript inside `index.html` �
 ```text
 index.html            App: markup, inline styles, map SVG, routing and schedule logic
 sw.js                 Service worker — offline app-shell cache
-assets/               Prebuilt CSS, campus basemaps, schedule posters
+assets/               Prebuilt CSS, MapLibre basemap tiles + fonts, schedule posters
 docs/demo.gif         Demo recording used in this README
 src/input.css         Tailwind entry point
 tailwind.config.js    Tailwind content paths and safelist for JS-referenced classes
@@ -62,6 +62,7 @@ npm run build:css
 ## Data notes
 
 - Mon/Wed/Fri and weekend departures are transcribed from the official UTM Fleet timetable; Tue/Thu times are derived from the official Selasa & Khamis poster (30-minute trips), not from the weekday timetable.
+- The basemap is vector tiles generated from OpenStreetMap data (© OpenStreetMap contributors, ODbL) and drawn with MapLibre GL JS; route tracks, stops and labels are still the app's own SVG overlay.
 - Schedules change by semester. If the app and an official notice disagree, the official notice wins — [UTM Fleet](https://dvcdev.utm.my/utm-fleet/) · [Shuttle timetable](https://dvcdev.utm.my/utm-fleet/shuttle-time-table/).
 
 ## Disclaimer
