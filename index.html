@@ -261,6 +261,8 @@
       pointer-events: none;
       user-select: none;
       -webkit-user-select: none;
+      transform-origin: 0 0;
+      will-change: transform;
     }
     #basemap-attribution {
       position: fixed;
@@ -3421,8 +3423,21 @@ maplibre-gl/dist/maplibre-gl-worker.mjs:
         };
       }
 
+      const basemapEl = document.getElementById("basemap-map");
       let basemapMap = null;
       let basemapFailed = false;
+      let basemapClearPending = false;
+
+      // During a gesture the basemap is moved by the same composited transform as the SVG
+      // (one MapLibre repaint lands a frame late); the camera is re-synced on commit.
+      function setBasemapTransform(m) {
+        if (!basemapEl) return;
+        const k = m.pxW / mapView.w;
+        const ds = k / mapCommitted.k;
+        const dtx = (mapCommitted.x - mapView.x) * k;
+        const dty = (mapCommitted.y - mapView.y) * k;
+        basemapEl.style.transform = `translate3d(${dtx.toFixed(2)}px, ${dty.toFixed(2)}px, 0px) scale(${ds.toFixed(6)})`;
+      }
 
       function basemapWorkerUrl() {
         const el = document.getElementById("maplibre-worker-src");
@@ -3469,6 +3484,14 @@ maplibre-gl/dist/maplibre-gl-worker.mjs:
         const pxPerDeg = k * (MAP_VIEWBOX_W / lngSpan);
         const zoom = Math.log2((pxPerDeg * 360) / 512);
         basemapMap.jumpTo({ center: [lng, lat], zoom });
+        setBasemapTransform(m);
+        if (basemapEl && basemapEl.style.transform && !basemapClearPending) {
+          basemapClearPending = true;
+          basemapMap.once("render", () => {
+            basemapClearPending = false;
+            if (!mapGestureActive && basemapEl) basemapEl.style.transform = "";
+          });
+        }
       }
 
       function commitSvgViewBox(m) {
@@ -3485,9 +3508,9 @@ maplibre-gl/dist/maplibre-gl-worker.mjs:
       function flushMapViewport(forceCommit) {
         mapRafId = 0;
         const m = clampMapView();
-        syncBasemapCamera(m);
 
         if (forceCommit || !mapGestureActive || mapCommitted.k <= 0) {
+          syncBasemapCamera(m);
           commitSvgViewBox(m);
         } else {
           // While a gesture is active only the compositor transform changes (no viewBox rewrite = no layout).
@@ -3497,6 +3520,7 @@ maplibre-gl/dist/maplibre-gl-worker.mjs:
           const dtx = (mapCommitted.x - mapView.x) * k;
           const dty = (mapCommitted.y - mapView.y) * k;
           utmMap.style.transform = `translate3d(${dtx.toFixed(2)}px, ${dty.toFixed(2)}px, 0px) scale(${ds.toFixed(6)})`;
+          setBasemapTransform(m);
         }
 
         const pannable = isMapPannable();
