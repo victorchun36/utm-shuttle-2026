@@ -252,7 +252,7 @@
       position: fixed;
       inset: 0;
       z-index: 0;
-      background-color: #f1f3f4;
+      background-color: #EFEADC;
       overflow: hidden;
       contain: strict;
     }
@@ -526,24 +526,11 @@
     <!-- FULL-BLEED MAP CANVAS (Map-First, GPU-Composited WebP Basemap + Vector Overlay) -->
     <div id="map-canvas">
       <div id="map-basemap-stage" aria-hidden="true">
-        <img id="basemap-outer" src="assets/map-outer.webp" alt="" width="4000" height="3600" decoding="async" fetchpriority="low" draggable="false" style="left:-1100px;top:-1000px;width:4000px;height:3600px;" />
-        <img id="basemap-campus" src="assets/map-campus-lite.webp" alt="" width="2040" height="1852" decoding="async" fetchpriority="high" draggable="false" style="left:-120px;top:-120px;width:2040px;height:1852px;" />
+        <img id="basemap-campus" src="assets/map-campus-lite.webp" alt="" width="1954" height="1621" decoding="async" fetchpriority="high" draggable="false" style="left:-84.3px;top:-9.8px;width:1953.8px;height:1620.8px;" />
       </div>
       <div id="map-scroll" class="overflow-hidden">
         <div id="map-fit">
           <svg id="utm-map" viewBox="0 0 1800 1611" preserveAspectRatio="xMidYMid meet" role="group" aria-label="UTM Shuttle Bus Route Map (Weekdays)" class="w-full h-full block select-none" xmlns="http://www.w3.org/2000/svg">
-
-              <!-- 1. Crisp Vector Campus Road & Water Labels (basemap geometry rendered via GPU WebP) -->
-              <g id="layer-base-labels" pointer-events="none">
-                <text x="352.6" y="575.7" text-anchor="middle" font-size="12" class="bg-label" transform="rotate(58 352.5 576)">Jalan Meranti</text>
-                <text x="849" y="928.5" text-anchor="middle" font-size="12" class="bg-label" transform="rotate(40 849 928.5)">Lingkaran Ilmu</text>
-                <text x="992.8" y="733.5" text-anchor="middle" font-size="12" class="bg-label" transform="rotate(60 993 733.5)">Jalan Amal</text>
-                <text x="1234.1" y="919.2" text-anchor="middle" font-size="12" class="bg-label" transform="rotate(32 1234.5 919.5)">Jalan Kempas</text>
-                <text x="1619.1" y="789.3" text-anchor="middle" font-size="12" class="bg-label" transform="rotate(-32 1618.5 789)">Jalan Ladang</text>
-                <text x="807.2" y="1234.9" text-anchor="middle" font-size="12" class="bg-label" transform="rotate(-55 807 1234.5)">Lengkok Universiti</text>
-                <text x="862.9" y="965.7" text-anchor="middle" font-size="12" class="bg-label water-label">Tasik Ilmu</text>
-                <text x="1785" y="1596" text-anchor="end" font-size="12" fill="#5f6368">© OpenStreetMap</text>
-              </g>
 
               <!-- 2a. Weekday Route Tracks (Mon–Fri) -->
               <g id="layer-routes-weekday" fill="none" stroke-linecap="round" stroke-linejoin="round">
@@ -902,9 +889,9 @@
       const MAP_MIN_ZOOM = 1;
       const MAP_MAX_ZOOM = 5.5;
       const BASEMAP_CAMPUS_HD_SRC = "assets/map-campus.webp";
-      const BASEMAP_CAMPUS_STAGE_W = 2040;
+      const BASEMAP_CAMPUS_STAGE_W = 1954;
       const BASEMAP_CAMPUS_HD_THRESHOLD_PX = 1750;
-      const BASEMAP_CAMPUS_RECT = { minX: -118, maxX: 1918, minY: -118, maxY: 1730 };
+      const BASEMAP_CAMPUS_RECT = { minX: -84, maxX: 1870, minY: -10, maxY: 1611 };
       const SVG_NS = "http://www.w3.org/2000/svg";
       const PIN_PATH_D = "M 0 0 C -4.4 -7.8 -10 -12.2 -10 -18 A 10 10 0 1 1 10 -18 C 10 -12.2 4.4 -7.8 0 0 Z";
       const PIN_LABEL_OVERRIDES = { "Center Point (CP / FABU)": "Center Point (CP)" };
@@ -2229,7 +2216,6 @@
       const utmMap = document.getElementById("utm-map");
       const mapCanvas = document.getElementById("map-canvas");
       const mapBasemapStage = document.getElementById("map-basemap-stage");
-      const basemapOuter = document.getElementById("basemap-outer");
       const basemapCampus = document.getElementById("basemap-campus");
       const mapScroll = document.getElementById("map-scroll");
       const mapTopHudInner = document.getElementById("map-top-hud-inner");
@@ -2492,7 +2478,6 @@
 
       let campusBasemapState = "lite"; // "lite" | "loading" | "hd"
       let campusHdDeferredBound = false;
-      let lastOuterVisible = true;
 
       function syncBasemapTransform(m) {
         if (!mapBasemapStage) return;
@@ -2500,18 +2485,6 @@
         const tx = -mapView.x * k;
         const ty = -mapView.y * k;
         mapBasemapStage.style.transform = `translate3d(${tx.toFixed(2)}px, ${ty.toFixed(2)}px, 0) scale(${k.toFixed(6)})`;
-
-        if (basemapOuter) {
-          const needOuter =
-            mapView.x < BASEMAP_CAMPUS_RECT.minX ||
-            (mapView.x + mapView.w) > BASEMAP_CAMPUS_RECT.maxX ||
-            mapView.y < BASEMAP_CAMPUS_RECT.minY ||
-            (mapView.y + mapView.h) > BASEMAP_CAMPUS_RECT.maxY;
-          if (needOuter !== lastOuterVisible) {
-            lastOuterVisible = needOuter;
-            basemapOuter.style.visibility = needOuter ? "" : "hidden";
-          }
-        }
       }
 
       function maybeUpgradeCampusBasemap(m) {
@@ -6193,11 +6166,6 @@
       initFeedbackWidget();
       if (basemapCampus && typeof basemapCampus.decode === "function") {
         basemapCampus.decode().catch(() => {});
-      }
-      if (basemapOuter && typeof basemapOuter.decode === "function") {
-        const decodeOuter = () => { basemapOuter.decode().catch(() => {}); };
-        if (typeof requestIdleCallback === "function") requestIdleCallback(decodeOuter, { timeout: 600 });
-        else setTimeout(decodeOuter, 120);
       }
 
       if (typeof navigator !== "undefined" && "serviceWorker" in navigator) {
