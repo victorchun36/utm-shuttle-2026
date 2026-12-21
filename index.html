@@ -4742,7 +4742,7 @@ maplibre-gl/dist/maplibre-gl-worker.mjs:
           r.lastWrap.classList.toggle("hidden", !hasLast);
           if (hasLast) {
             const agoText = formatCompactAgo(nowMin - slot.lastMin);
-            if (r.lastPrefix.nodeValue !== "Last Depart. ") r.lastPrefix.nodeValue = "Last Depart. ";
+            if (r.lastPrefix.nodeValue !== "Last ") r.lastPrefix.nodeValue = "Last ";
             if (r.lastVal.textContent !== agoText) r.lastVal.textContent = agoText;
             if (r.lastVal.style.color !== zColor) r.lastVal.style.color = zColor;
           } else {
@@ -4758,7 +4758,7 @@ maplibre-gl/dist/maplibre-gl-worker.mjs:
           r.nextWrap.classList.toggle("hidden", !hasNext);
           if (hasNext) {
             const inText = formatCompactIn(slot.nextMin - nowMin);
-            if (r.nextPrefix.nodeValue !== "Next Depart. ") r.nextPrefix.nodeValue = "Next Depart. ";
+            if (r.nextPrefix.nodeValue !== "Next ") r.nextPrefix.nodeValue = "Next ";
             if (r.nextVal.textContent !== inText) r.nextVal.textContent = inText;
             if (r.nextVal.style.color !== zColor) r.nextVal.style.color = zColor;
           } else {
